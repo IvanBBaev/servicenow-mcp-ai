@@ -1836,11 +1836,11 @@ items:
     title: "count once per keyset fetch-all"
     pillar: "N"
     effort: "S"
-    status: "open"
+    status: "done"
     phase: null
-    done: null
+    done: "2026-11-08"
     gates: []
-    notes: "Role review P1 (SN-I3; RR-SN-03). Every keyset page pays for a `COUNT(*)`; count once per fetch-all. Optional read-replica request category. See [ROLE-REVIEW-2026-10.md](ROLE-REVIEW-2026-10.md) §6 and [04-servicenow-platform-architect.md](role-review-2026-10/04-servicenow-platform-architect.md)."
+    notes: "**Done 2026-11-08 (37a1b21).** Only the first fetch-all page is counted; later pages send `sysparm_no_count` and the read ends on the first count (a short page leaving counted rows unread asks for one fresh count); opt-in `SN_BULK_QUERY_CATEGORY` for internal fetch-all reads (PDI behaviour unverified, O-5). Role review P1 (SN-I3; RR-SN-03). Every keyset page paid for a `COUNT(*)`; count once per fetch-all. Optional read-replica request category. See [ROLE-REVIEW-2026-10.md](ROLE-REVIEW-2026-10.md) §6 and [04-servicenow-platform-architect.md](role-review-2026-10/04-servicenow-platform-architect.md)."
   - id: "N-120"
     title: "update-set capture verification"
     pillar: "N"
