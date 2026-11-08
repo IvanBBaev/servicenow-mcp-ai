@@ -127,6 +127,7 @@ async function queryToFile(
   try {
     result = await queryTable({
       ...args,
+      bulkCategory: false,
       onPage: writePage,
       onProgress: fetchAllProgress(args.table),
     });
@@ -370,7 +371,11 @@ export const specs: AnyToolSpec[] = [
         : {};
       if (format === "file") return queryToFile(args, fileFormat ?? "csv");
       const { records, total, truncated, truncatedReason, filtered } =
-        await queryTable({ ...args, onProgress: fetchAllProgress(args.table) });
+        await queryTable({
+          ...args,
+          bulkCategory: false,
+          onProgress: fetchAllProgress(args.table),
+        });
       const info = { truncatedReason, filtered };
       // N-40: a paged read names the offset of the next page while the
       // instance has more rows (`sysparm_offset` counts row positions, so a

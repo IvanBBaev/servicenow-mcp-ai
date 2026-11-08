@@ -262,6 +262,14 @@ export const RUNTIME_ROWS: readonly SettingSpec[] = [
     default: 10_000,
     description: "Hard cap on records returned by a `fetchAll` query.",
   }),
+  str({
+    key: "SN_BULK_QUERY_CATEGORY",
+    section: "results",
+    since: NEXT,
+    example: "list",
+    description:
+      "`sysparm_query_category` for the server's own `fetchAll` reads (documentation, snapshot, compare, metadata scans), e.g. a read-replica category configured on the instance. Unset by default; `query_table` keeps its own `queryCategory` argument.",
+  }),
   positive({
     key: "SN_DATA_HEALTH_MAX_ROWS",
     section: "results",

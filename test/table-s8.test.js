@@ -46,7 +46,7 @@ const rows = (n) =>
 
 /**
  * A Table API list endpoint that honours `sys_id>X`, sysparm_fields,
- * sysparm_limit/offset and X-Total-Count; `hidden` rows are dropped after
+ * sysparm_limit/offset and X-Total-Count (left out on sysparm_no_count); `hidden` rows are dropped after
  * paging (row-level ACLs). `rowsFor(callNo)` lets a test mutate the table
  * between pages.
  */
@@ -72,10 +72,12 @@ const listHandler =
             )
           : { ...r },
       );
+    const counted =
+      withTotal && u.searchParams.get("sysparm_no_count") !== "true";
     return jsonResponse(
       200,
       { result: page },
-      withTotal ? { "x-total-count": String(all.length) } : {},
+      counted ? { "x-total-count": String(all.length) } : {},
     );
   };
 
@@ -664,6 +666,153 @@ test("upsert: a field that contradicts the key is refused before any request", a
       assert.equal(res.isError, true);
       assert.match(res.content[0].text, /conflicts with key/);
       assert.equal(calls.length, 0);
+    },
+  );
+});
+
+// N-119 (SN-I3): a fetch-all pays for the COUNT(*) once.
+const noCounts = (calls) => calls.map((c) => params(c).get("sysparm_no_count"));
+
+test("N-119: only the first fetch-all page is counted, keyset and offset alike", async () => {
+  await withFetch(
+    listHandler(() => rows(5)),
+    async (calls) => {
+      const res = await queryTable({
+        table: "incident",
+        fetchAll: true,
+        limit: 2,
+      });
+      assert.deepEqual(
+        res.records.map((r) => r.n),
+        [0, 1, 2, 3, 4],
+      );
+      assert.equal(res.total, 5);
+      assert.equal(res.truncated, undefined);
+      assert.equal(res.filtered, undefined);
+      assert.deepEqual(noCounts(calls), [null, "true", "true"]);
+    },
+  );
+  await withFetch(
+    listHandler(() => rows(5)),
+    async (calls) => {
+      const res = await queryTable({
+        table: "incident",
+        query: "ORDERBYn",
+        fetchAll: true,
+        limit: 2,
+      });
+      assert.equal(res.records.length, 5);
+      assert.equal(res.total, 5);
+      assert.deepEqual(
+        calls.map((c) => params(c).get("sysparm_offset")),
+        [null, "2", "4"],
+      );
+      assert.deepEqual(noCounts(calls), [null, "true", "true"]);
+    },
+  );
+});
+
+test("N-119: a keyset read that has every counted row ends without a probe page", async () => {
+  await withFetch(
+    listHandler(() => rows(4)),
+    async (calls) => {
+      const res = await queryTable({
+        table: "incident",
+        fetchAll: true,
+        limit: 2,
+      });
+      assert.equal(res.records.length, 4);
+      assert.deepEqual(noCounts(calls), [null, "true"]);
+    },
+  );
+});
+
+test("N-119: a short keyset page that leaves counted rows unread asks for one fresh count", async () => {
+  // s02 is deleted after the first page: the count (6) promises a row the
+  // scan never meets, so the short third page is followed by a counted one.
+  const gone = rows(6).filter((r) => r.n !== 2);
+  await withFetch(
+    listHandler((callNo) => (callNo === 1 ? rows(6) : gone)),
+    async (calls) => {
+      const res = await queryTable({
+        table: "incident",
+        fetchAll: true,
+        limit: 2,
+      });
+      assert.deepEqual(
+        res.records.map((r) => r.n),
+        [0, 1, 3, 4, 5],
+      );
+      assert.equal(res.truncated, undefined);
+      assert.deepEqual(noCounts(calls), [null, "true", "true", null]);
+    },
+  );
+});
+
+test("N-119: a caller's noCount stays on every page", async () => {
+  await withFetch(
+    listHandler(() => rows(3)),
+    async (calls) => {
+      const res = await queryTable({
+        table: "incident",
+        fetchAll: true,
+        limit: 2,
+        noCount: true,
+      });
+      assert.equal(res.records.length, 3);
+      assert.equal(res.total, undefined);
+      assert.deepEqual(noCounts(calls), ["true", "true", "true"]);
+    },
+  );
+});
+
+test("N-119: SN_BULK_QUERY_CATEGORY steers internal fetch-all reads only", async () => {
+  const categories = (calls) =>
+    calls.map((c) => params(c).get("sysparm_query_category"));
+  await withEnv({ SN_BULK_QUERY_CATEGORY: "list" }, async () => {
+    await withFetch(
+      listHandler(() => rows(3)),
+      async (calls) => {
+        await queryTable({ table: "incident", fetchAll: true, limit: 2 });
+        assert.deepEqual(categories(calls), ["list", "list"]);
+      },
+    );
+    await withFetch(
+      listHandler(() => rows(3)),
+      async (calls) => {
+        await queryTable({ table: "incident", limit: 2 });
+        await queryTable({
+          table: "incident",
+          fetchAll: true,
+          limit: 5,
+          queryCategory: "mine",
+        });
+        await queryTable({
+          table: "incident",
+          fetchAll: true,
+          limit: 5,
+          bulkCategory: false,
+        });
+        assert.deepEqual(categories(calls), [null, "mine", null]);
+      },
+    );
+    await withFetch(
+      listHandler(() => rows(3)),
+      async (calls) => {
+        await call("servicenow_query_table", {
+          table: "incident",
+          fetchAll: true,
+        });
+        assert.equal(calls.length, 1);
+        assert.equal(categories(calls)[0], null);
+      },
+    );
+  });
+  await withFetch(
+    listHandler(() => rows(3)),
+    async (calls) => {
+      await queryTable({ table: "incident", fetchAll: true, limit: 5 });
+      assert.deepEqual(categories(calls), [null]);
     },
   );
 });

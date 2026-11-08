@@ -59,6 +59,14 @@ export function retryOnTimeout(): boolean {
   return readBool("SN_RETRY_ON_TIMEOUT");
 }
 
+/**
+ * N-119: the `sysparm_query_category` (e.g. a read replica) for the server's
+ * own fetchAll reads (SN_BULK_QUERY_CATEGORY). Undefined when unset.
+ */
+export function getBulkQueryCategory(): string | undefined {
+  return readString("SN_BULK_QUERY_CATEGORY");
+}
+
 /** Hard cap on records returned by a fetchAll query (SN_MAX_RECORDS). */
 export function getMaxRecords(): number {
   return positiveInt("SN_MAX_RECORDS", DEFAULT_MAX_RECORDS);

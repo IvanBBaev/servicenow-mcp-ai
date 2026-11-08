@@ -5,6 +5,7 @@ import {
   assertWriteAllowed,
 } from "../core/policy.js";
 import {
+  getBulkQueryCategory,
   getMaxRecords,
   includeReferenceLinks,
   MAX_PAGE_SIZE,
@@ -58,6 +59,12 @@ export interface QueryOptions {
   queryCategory?: string;
   /** `sysparm_no_count` — skip the COUNT(*) behind X-Total-Count (faster on big tables). */
   noCount?: boolean;
+  /**
+   * N-119: whether SN_BULK_QUERY_CATEGORY applies to this `fetchAll` read when
+   * it names no `queryCategory` (default true). `query_table` passes false, so
+   * the setting only steers the server's own bulk reads.
+   */
+  bulkCategory?: boolean;
   /** `sysparm_query_no_domain` — query across all domains the user may access. */
   queryNoDomain?: boolean;
   /** `sysparm_suppress_pagination_header` — omit the Link paging header. */
@@ -204,6 +211,10 @@ export async function queryTable(opts: QueryOptions): Promise<QueryResult> {
 
   // Offset paging without ORDERBY is unstable: ServiceNow gives no ordering
   // guarantee, so concurrent writes can skip/duplicate rows across pages.
+  if (opts.queryCategory === undefined && opts.bulkCategory !== false) {
+    const category = getBulkQueryCategory();
+    if (category) opts = { ...opts, queryCategory: category };
+  }
   const baseQuery = opts.query;
   const ordered = baseQuery?.includes("ORDERBY") ?? false;
   const keyset = !ordered && !baseQuery?.includes("^NQ");
@@ -243,6 +254,11 @@ export async function queryTable(opts: QueryOptions): Promise<QueryResult> {
   let cursor: string | undefined;
   let skip = 0;
   const seen = new Set<string>();
+  // N-119: only the first page pays for the COUNT(*) behind X-Total-Count;
+  // later pages send sysparm_no_count and are measured against that count. A
+  // short keyset page that leaves rows unaccounted for (an ACL gap, or rows
+  // deleted mid-read) asks for one fresh count on the next page.
+  let counted = true;
 
   // ServiceNow applies row-level ACLs *after* paging: a page of `want` rows can
   // come back short (even empty) while later pages still hold readable rows.
@@ -259,11 +275,12 @@ export async function queryTable(opts: QueryOptions): Promise<QueryResult> {
       hitScanLimit = true;
       break;
     }
+    const pageOpts: QueryOptions = counted ? opts : { ...opts, noCount: true };
     const page =
       cursor === undefined
-        ? await queryPage(opts, want, offset)
+        ? await queryPage(pageOpts, want, offset)
         : await queryPage(
-            { ...opts, query: keysetQuery(baseQuery, cursor) },
+            { ...pageOpts, query: keysetQuery(baseQuery, cursor) },
             want,
             skip,
           );
@@ -313,18 +330,31 @@ export async function queryTable(opts: QueryOptions): Promise<QueryResult> {
         ? undefined
         : Math.max(0, Math.min(total - start, cap)),
     );
-    if (page.total !== undefined) {
-      const expected = Math.max(0, Math.min(want, page.total - pos));
+    // An uncounted offset page is measured against the first page's count
+    // (its positions are absolute); an uncounted keyset page is not — its
+    // window starts after the cursor.
+    const count = page.total ?? (cursor === undefined ? total : undefined);
+    counted = false;
+    if (count !== undefined) {
+      const expected = Math.max(0, Math.min(want, count - pos));
       // Past the cursor, rows hidden before the last returned one cannot be
       // told from those after it (which the next window re-scans), so only a
       // fully hidden window counts; the exact figure is settled at the end.
       if (returned < expected && (cursor === undefined || returned === 0)) {
         filtered += expected - returned;
       }
-      if (pos + want >= page.total) {
+      if (pos + want >= count) {
         exhausted = true;
         break;
       }
+      counted = keyset && returned < want;
+    } else if (total !== undefined) {
+      // An uncounted keyset page: every counted row read ends the scan.
+      if (fetched >= total - start) {
+        exhausted = true;
+        break;
+      }
+      counted = returned < want;
     } else {
       if (returned === 0) {
         exhausted = true;
