@@ -373,14 +373,16 @@ test("N-91: the extension README quotes the pinned server major", () => {
   );
 });
 
-test("N-91: the landing-page badge names the MCP SDK line of package.json", () => {
+// N-100: the badge names the major only, so an SDK minor bump (a Dependabot
+// PR) does not need a hand-edited landing page.
+test("N-91: the landing-page badge names the MCP SDK major of package.json", () => {
   const range =
     json("package.json").dependencies["@modelcontextprotocol/server"];
-  const [major, minor] = range.replace(/^[\^~]/, "").split(".");
+  const [major] = range.replace(/^[\^~]/, "").split(".");
   assert.match(
     read("docs/index.html"),
-    new RegExp(`<span class="badge">MCP SDK ${major}\\.${minor}</span>`),
-    `docs/index.html must say MCP SDK ${major}.${minor}`,
+    new RegExp(`<span class="badge">MCP SDK ${major}</span>`),
+    `docs/index.html must say MCP SDK ${major}`,
   );
 });
 

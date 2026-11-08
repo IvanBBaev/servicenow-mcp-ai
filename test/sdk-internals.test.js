@@ -1,8 +1,10 @@
 // N-81 — the private SDK members this server reaches into. Each one is a
 // seam the typed surface does not offer: `Protocol._requestHandlers`
 // (lean-list.ts, tasks.ts wrap tools/list and tools/call),
-// `McpServer._registeredTools` (tasks.ts reads the enable state) and
-// `Server.isMessageIgnored` (log-bridge.ts honours logging/setLevel). An SDK
+// `McpServer._registeredTools` (tasks.ts reads the enable state),
+// `Server.isMessageIgnored` (log-bridge.ts honours logging/setLevel) and
+// `Protocol._wrapHandler` (params-errors.ts wraps every stored handler, N-100).
+// An SDK
 // minor that renames one of them fails here, by name, before the feature
 // built on it degrades quietly.
 import test from "node:test";
@@ -98,4 +100,25 @@ test("wireModernTasks is silent with the flag off", async () => {
     }),
   );
   assert.deepEqual(lines, []);
+});
+
+test("Protocol._wrapHandler wraps every handler registered after it is patched", async () => {
+  const server = new McpServer({ name: "probe", version: "0.0.0" });
+  const inner = server.server;
+  assert.equal(typeof inner._wrapHandler, "function");
+  const original = inner._wrapHandler.bind(inner);
+  const wrapped = [];
+  inner._wrapHandler = (method, handler) => {
+    wrapped.push(method);
+    return original(method, handler);
+  };
+  server.registerTool(
+    "probe_tool",
+    { description: "probe", inputSchema: z.object({}) },
+    () => ({ content: [{ type: "text", text: "ok" }] }),
+  );
+  assert.ok(wrapped.includes("tools/call"), `wrapped: ${wrapped.join(", ")}`);
+  // The wrapped handler is what the request table stores and runs.
+  const call = inner._requestHandlers.get("tools/call");
+  assert.equal(typeof call, "function");
 });
