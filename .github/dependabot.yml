@@ -5,6 +5,8 @@
 # opened for a bump that can land. TypeScript moves in one deliberate change;
 # @types/node tracks the Node 22 floor; @types/vscode tracks engines.vscode
 # (vsce refuses a newer one).
+# N-100: the four @modelcontextprotocol packages are pinned to exact versions
+# (N-81) and move together in one PR; actions bump in one grouped PR.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -12,6 +14,8 @@ updates:
     schedule:
       interval: weekly
     groups:
+      mcp-sdk:
+        patterns: ["@modelcontextprotocol/*"]
       minor-and-patch:
         update-types: ["minor", "patch"]
     ignore:
@@ -38,3 +42,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]

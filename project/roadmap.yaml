@@ -1665,9 +1665,9 @@ items:
     title: "SDK 2.4, `_wrapHandler` pin, dependency flow"
     pillar: "N"
     effort: "M"
-    status: "open"
+    status: "done"
     phase: null
-    done: null
+    done: "2026-11-08"
     gates: []
     notes: "Role review P0 (AR-I6, DO-I3; RR-AR-07, RR-DO-04, RR-DO-05). Bump `@modelcontextprotocol/server` to 2.4 with a test that pins the private `_wrapHandler` seam; derive SDK version strings so Dependabot PRs stop failing the gate; Dependabot groups and a cadence; merge or close #26–#30. See [ROLE-REVIEW-2026-10.md](ROLE-REVIEW-2026-10.md) §6 and [02-software-architect.md](role-review-2026-10/02-software-architect.md), [07-devops-release.md](role-review-2026-10/07-devops-release.md)."
   - id: "N-101"
