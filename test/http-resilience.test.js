@@ -632,7 +632,9 @@ test("N-103: SN_RETRY_ON_TIMEOUT=true retries a timed-out GET", async (t) => {
         assert.rejects(
           clock.run(
             snRequest({ method: "GET", path: "/api/now/table/incident" }),
-            { step: 100 },
+            // The 20 ms timeout is a real-time AbortSignal.timeout: let real
+            // time pass too, or a fast runner exhausts maxMs before it fires.
+            { step: 100, pauseMs: 5 },
           ),
           { code: "TIMEOUT" },
         ),

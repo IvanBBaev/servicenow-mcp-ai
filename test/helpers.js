@@ -652,6 +652,12 @@ export async function flushAsync(turns = 3) {
   }
 }
 
+/** Wait `ms` of real time; `performance.now` is not mocked by `fakeClock`. */
+async function realPause(ms) {
+  const until = performance.now() + ms;
+  while (performance.now() < until) await flushAsync(1);
+}
+
 /**
  * Enable node:test fake timers (`setTimeout` + `Date`) on the test context
  * `t` and return a small clock driver:
@@ -660,6 +666,8 @@ export async function flushAsync(turns = 3) {
  *   - `run(promise, { step, maxMs })` advances the clock in `step` slices until
  *     `promise` settles and returns (or throws) its outcome; `maxMs` bounds the
  *     virtual time so a stuck promise fails the test instead of hanging it;
+ *     `pauseMs` also waits that much real time per slice, for code that mixes
+ *     mocked timers with a real-time `AbortSignal.timeout`;
  *   - `elapsed()` is the virtual time since the clock started.
  * `setImmediate` and `AbortSignal.timeout` keep real time; a double that
  * answers without `hang` never lets an AbortSignal.timeout fire.
@@ -675,7 +683,7 @@ export function fakeClock(t, { now = 1_700_000_000_000 } = {}) {
     elapsed() {
       return Date.now() - start;
     },
-    async run(promise, { step = 25, maxMs = 120_000 } = {}) {
+    async run(promise, { step = 25, maxMs = 120_000, pauseMs = 0 } = {}) {
       let settled = false;
       const tracked = Promise.resolve(promise).then(
         (value) => {
@@ -700,6 +708,7 @@ export function fakeClock(t, { now = 1_700_000_000_000 } = {}) {
         t.mock.timers.tick(step);
         advanced += step;
         await flushAsync();
+        await realPause(pauseMs);
       }
       return tracked;
     },
