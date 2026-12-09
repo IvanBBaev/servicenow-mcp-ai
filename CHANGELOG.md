@@ -5,6 +5,10 @@ The git history is one commit per task.
 
 ## [Unreleased]
 
+### Changed
+
+- Releases publish to npm through npm trusted publishing: `publish.yml` (environment `release`) exchanges its OIDC token for a short-lived publish credential instead of using a stored `NPM_TOKEN`, and installs npm >= 11.5.1 for it. The optional `NPM_TOKEN` now only moves the `next` dist-tag after a GA publish; a missing or expired token warns instead of failing the release.
+
 ## [3.2.0] - 2026-12-09
 
 ### Added
