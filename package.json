@@ -1,6 +1,6 @@
 {
   "name": "servicenow-mcp-ai",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "mcpName": "io.github.IvanBBaev/servicenow-mcp-ai",
   "description": "Safe AI writes for ServiceNow: an MCP server where every write is previewed, destructive ones need a single-use token, and record writes are journaled and revertible. Plus find usages, what runs on save and drift between instances. 100 tools in 28 packages.",
   "license": "GPL-3.0-or-later",

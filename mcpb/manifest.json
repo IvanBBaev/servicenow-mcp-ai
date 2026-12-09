@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "servicenow-mcp-ai",
   "display_name": "ServiceNow MCP",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "description": "Safe AI writes for ServiceNow: an MCP server where every write is previewed, destructive ones need a single-use token, and record writes are journaled and revertible. Plus find usages, what runs on save and drift between instances. 100 tools in 28 packages.",
   "author": { "name": "Ivan Baev", "email": "ivanbbaev@gmail.com" },
   "repository": {

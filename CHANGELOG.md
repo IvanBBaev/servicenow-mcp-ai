@@ -5,6 +5,8 @@ The git history is one commit per task.
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-09
+
 ### Added
 
 - Journal governance (N-109): `SN_JOURNAL_REQUIRED=true` refuses an instance write with the new `JOURNAL_UNAVAILABLE` error (503, nothing sent) when the journal cannot be written; `SN_JOURNAL_KEY` / `SN_JOURNAL_KEY_FILE` adds an HMAC-SHA256 over the hash chain (`prev_mac` per line, `write-journal.head.mac`), so an edited and re-chained journal reads as `broken@<n>`; journal files are created `0600` in a `0700` directory; a stdio line records `os_user`, `host` and `client_name`; every journal line, package toggle and refused destructive apply is logged as an `audit` event whose shape is pinned by `test/fixtures/audit-event.schema.json`. Both settings are off by default. `tools/list`: +0 B.
@@ -789,7 +791,8 @@ cut and the subsequent work are consolidated here.)
 - TypeScript: `noUncheckedIndexedAccess`; ESLint: type-checked rules + `no-floating-promises`.
 - Errors are structured (`{ status, message, snDetail }`); retry with exponential backoff + `Retry-After`; SSRF guard; result size guard.
 
-[Unreleased]: https://github.com/IvanBBaev/servicenow-mcp-ai/compare/v3.1.1...HEAD
+[Unreleased]: https://github.com/IvanBBaev/servicenow-mcp-ai/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/IvanBBaev/servicenow-mcp-ai/compare/v3.1.1...v3.2.0
 [3.1.1]: https://github.com/IvanBBaev/servicenow-mcp-ai/compare/v3.1.0...v3.1.1
 [3.1.0]: https://github.com/IvanBBaev/servicenow-mcp-ai/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/IvanBBaev/servicenow-mcp-ai/compare/v2.0.1...v3.0.0
