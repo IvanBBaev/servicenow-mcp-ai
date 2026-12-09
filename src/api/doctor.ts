@@ -8,10 +8,14 @@ import {
   hasCredentials,
   activeProfile,
   credentialStatus,
+  profileAuthEnv,
   type AuthMode,
 } from "../core/config.js";
+import { resolveHost } from "../core/host.js";
+import { ServiceNowError } from "../core/errors.js";
 import {
   BASIC_AUTH_401_HINT,
+  SSO_LOGIN_HINT,
   credentialWarnings,
   refreshTokenState,
 } from "../core/auth.js";
@@ -65,6 +69,12 @@ export interface DoctorConfig {
   env?: ProfileEnv;
   /** N-108: the administrator's managed policy, when one is in force. */
   managed?: ManagedPolicySummary;
+  /**
+   * The instance value is set but the host policy refuses it (a custom domain
+   * missing from SN_ALLOWED_HOSTS, an internal host, a malformed value).
+   * Checked offline, so it is reported even before the credentials are complete.
+   */
+  hostRefused?: { message: string; hint: string };
 }
 
 export interface DoctorReport {
@@ -126,7 +136,40 @@ function inspectConfig(profile: string): DoctorConfig {
     warnings: credentialWarnings(profile),
     ...(getProfileEnv(profile) ? { env: getProfileEnv(profile) } : {}),
     ...managedField(),
+    ...hostField(instance),
   };
+}
+
+/** The bare host of an instance value, for the SN_ALLOWED_HOSTS suggestion. */
+function bareHost(instance: string): string {
+  return (
+    instance
+      .trim()
+      .replace(/^https?:\/\//i, "")
+      .split(/[/?#]/)[0]
+      ?.toLowerCase() ?? ""
+  );
+}
+
+/**
+ * Run the instance value through the same host policy every request uses,
+ * without touching the network. A refusal names the exact fix.
+ */
+function hostField(instance: string): {
+  hostRefused?: DoctorConfig["hostRefused"];
+} {
+  if (!instance) return {};
+  try {
+    resolveHost(instance);
+    return {};
+  } catch (error) {
+    if (!(error instanceof ServiceNowError)) throw error;
+    const hint =
+      error.code === "POLICY_DENIED"
+        ? `Add SN_ALLOWED_HOSTS=${bareHost(instance)} to the env file: a host outside *.service-now.com (a custom or sovereign-cloud domain) is contacted only when SN_ALLOWED_HOSTS lists it.`
+        : "Fix SN_INSTANCE: use the instance name (dev12345), its host (dev12345.service-now.com) or its https URL.";
+    return { hostRefused: { message: error.message, hint } };
+  }
 }
 
 /** Where to set the missing credentials, per auth method. */
@@ -137,11 +180,31 @@ function configureHint(config: DoctorConfig): string {
     case "token":
       return "Set SN_INSTANCE and SN_BEARER_TOKEN or SN_TOKEN_FILE.";
     case "oauth":
-      return "Set SN_INSTANCE, SN_OAUTH_CLIENT_ID and the material for SN_OAUTH_GRANT (see the README auth section).";
+      return oauthConfigureHint(config);
     case "none":
       return "Set SN_INSTANCE (and a client certificate for mutual TLS).";
     default:
-      return "Set credentials with servicenow_set_credentials or the SN_INSTANCE/SN_USER/SN_PASSWORD env vars.";
+      return `Set credentials with servicenow_set_credentials or the SN_INSTANCE/SN_USER/SN_PASSWORD env vars. ${SSO_LOGIN_HINT}`;
+  }
+}
+
+/**
+ * The OAuth fix depends on the grant. The password grant is the default while
+ * SN_OAUTH_GRANT is unset, so a profile that only says SN_AUTH=oauth asks for a
+ * user and password — a dead end for an SSO user, whose way in is `login`.
+ */
+function oauthConfigureHint(config: DoctorConfig): string {
+  switch (config.grant) {
+    case "password": {
+      const implicit = !profileAuthEnv("OAUTH_GRANT", config.profile)?.trim();
+      return `The OAuth grant is password${
+        implicit ? " (the default while SN_OAUTH_GRANT is unset)" : ""
+      }, which needs SN_OAUTH_CLIENT_ID, SN_USER and SN_PASSWORD. ${SSO_LOGIN_HINT}`;
+    }
+    case "refresh_token":
+      return "Set SN_OAUTH_CLIENT_ID and run `npx servicenow-mcp-ai login` to obtain a new SN_OAUTH_REFRESH_TOKEN.";
+    default:
+      return "Set SN_INSTANCE, SN_OAUTH_CLIENT_ID and the material for SN_OAUTH_GRANT (see the README auth section).";
   }
 }
 
@@ -187,12 +250,22 @@ export async function runDoctor(
   const profile = activeProfile();
   const config = inspectConfig(profile);
 
-  if (!config.configured) {
+  if (!config.configured || config.hostRefused) {
+    const fixes = [
+      ...(config.hostRefused ? [config.hostRefused.hint] : []),
+      ...(config.configured ? [] : [configureHint(config)]),
+    ];
+    const problems = [
+      ...(config.configured ? [] : [`missing: ${config.missing.join(", ")}`]),
+      ...(config.hostRefused
+        ? [`instance host refused: ${config.hostRefused.message}`]
+        : []),
+    ];
     return {
       status: "not_configured",
       config,
-      summary: `Profile "${profile}" is not configured (missing: ${config.missing.join(", ")}). ${configureHint(config)}`,
-      hint: configureHint(config),
+      summary: `Profile "${profile}" is not configured (${problems.join("; ")}). ${fixes.join(" ")}`,
+      hint: fixes.join(" "),
     };
   }
 
@@ -341,6 +414,9 @@ export function formatDoctorReport(report: DoctorReport): string {
     `${config.configured ? CHECK : CROSS} Credentials — profile "${config.profile}"`,
   );
   lines.push(`    instance: ${config.instance}`);
+  if (config.hostRefused) {
+    lines.push(`    ${CROSS} host refused: ${config.hostRefused.message}`);
+  }
   lines.push(`    user:     ${config.user}`);
   lines.push(
     `    auth:     ${config.auth}${config.grant ? ` (${config.grant})` : ""}`,
@@ -451,7 +527,7 @@ export function formatDoctorReport(report: DoctorReport): string {
 
 /** One stage of the report as a flat check (`doctor --json | jq .checks`). */
 export interface DoctorCheck {
-  name: "credentials" | "connectivity" | "capabilities" | "basic_auth";
+  name: "credentials" | "host" | "connectivity" | "capabilities" | "basic_auth";
   ok: boolean;
   detail: string;
   /** M-2: the fix for a failed check (absent when it passed). */
@@ -470,6 +546,18 @@ export function doctorChecks(report: DoctorReport): DoctorCheck[] {
         : `missing: ${config.missing.join(", ")}`,
       ...(config.configured ? {} : { hint: configureHint(config) }),
     },
+    // Only a refused host is listed: a passing host check adds nothing the
+    // connectivity check does not already show.
+    ...(config.hostRefused
+      ? [
+          {
+            name: "host" as const,
+            ok: false,
+            detail: config.hostRefused.message,
+            hint: config.hostRefused.hint,
+          },
+        ]
+      : []),
   ];
   if (report.connection) {
     const c = report.connection;

@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { runDoctor, formatDoctorReport, EXIT } from "../build/api/doctor.js";
+import {
+  runDoctor,
+  formatDoctorReport,
+  doctorChecks,
+  EXIT,
+} from "../build/api/doctor.js";
 import { baselineEnv, withEnv, withFetch, jsonResponse } from "./helpers.js";
 
 baselineEnv();
@@ -130,4 +135,140 @@ test("a transport failure during the capability preflight degrades, never crashe
 
 test("EXIT maps each status onto its documented process code", () => {
   assert.deepEqual(EXIT, { healthy: 0, degraded: 1, not_configured: 2 });
+});
+
+const noFetch = () => {
+  throw new Error("fetch must not be called");
+};
+
+test("a custom domain missing from SN_ALLOWED_HOSTS is refused offline with the exact fix (exit 2)", async () => {
+  await withEnv(
+    {
+      SN_INSTANCE: "https://ITSM.example.org/",
+      SN_ALLOWED_HOSTS: undefined,
+    },
+    async () => {
+      await withFetch(noFetch, async () => {
+        const r = await runDoctor();
+        assert.equal(r.status, "not_configured");
+        assert.equal(EXIT[r.status], 2);
+        assert.equal(r.config.configured, true);
+        assert.ok(r.config.hostRefused);
+        assert.match(
+          r.config.hostRefused.message,
+          /not a \*\.service-now\.com/,
+        );
+        assert.match(r.hint, /SN_ALLOWED_HOSTS=itsm\.example\.org /);
+        assert.equal(r.connection, undefined);
+        const host = doctorChecks(r).find((c) => c.name === "host");
+        assert.equal(host.ok, false);
+        assert.match(host.hint, /SN_ALLOWED_HOSTS=itsm\.example\.org/);
+        assert.match(formatDoctorReport(r), /host refused/);
+      });
+    },
+  );
+});
+
+test("a custom domain listed in SN_ALLOWED_HOSTS passes the host check", async () => {
+  await withEnv(
+    {
+      SN_INSTANCE: "itsm.example.org",
+      SN_ALLOWED_HOSTS: "itsm.example.org",
+    },
+    async () => {
+      await withFetch(okRow, async () => {
+        const r = await runDoctor();
+        assert.equal(r.config.hostRefused, undefined);
+        assert.equal(r.status, "healthy");
+        assert.ok(!doctorChecks(r).some((c) => c.name === "host"));
+      });
+    },
+  );
+});
+
+test("a refused host and missing credentials are reported together", async () => {
+  await withEnv(
+    {
+      SN_INSTANCE: "itsm.example.org",
+      SN_ALLOWED_HOSTS: undefined,
+      SN_USER: undefined,
+      SN_PASSWORD: undefined,
+    },
+    async () => {
+      await withFetch(noFetch, async () => {
+        const r = await runDoctor();
+        assert.equal(r.status, "not_configured");
+        assert.match(
+          r.summary,
+          /missing: user, password; instance host refused/,
+        );
+        assert.match(r.hint, /SN_ALLOWED_HOSTS=itsm\.example\.org/);
+        assert.match(r.hint, /SN_USER\/SN_PASSWORD/);
+      });
+    },
+  );
+});
+
+test("oauth without a grant points an SSO user to `login` instead of a password", async () => {
+  await withEnv(
+    {
+      SN_AUTH: "oauth",
+      SN_OAUTH_GRANT: undefined,
+      SN_OAUTH_CLIENT_ID: undefined,
+      SN_USER: undefined,
+      SN_PASSWORD: undefined,
+    },
+    async () => {
+      await withFetch(noFetch, async () => {
+        const r = await runDoctor();
+        assert.equal(r.status, "not_configured");
+        assert.deepEqual(r.config.missing, [
+          "oauth_client_id",
+          "user",
+          "password",
+        ]);
+        assert.match(
+          r.hint,
+          /password \(the default while SN_OAUTH_GRANT is unset\)/,
+        );
+        assert.match(r.hint, /SSO/);
+        assert.match(r.hint, /servicenow-mcp-ai login/);
+      });
+    },
+  );
+});
+
+test("an explicit password grant is not called the default", async () => {
+  await withEnv(
+    {
+      SN_AUTH: "oauth",
+      SN_OAUTH_GRANT: "password",
+      SN_OAUTH_CLIENT_ID: undefined,
+    },
+    async () => {
+      await withFetch(noFetch, async () => {
+        const r = await runDoctor();
+        assert.match(r.hint, /^The OAuth grant is password, which needs/);
+        assert.match(r.hint, /servicenow-mcp-ai login/);
+      });
+    },
+  );
+});
+
+test("a refresh_token grant without a token points to `login`", async () => {
+  await withEnv(
+    {
+      SN_AUTH: "oauth",
+      SN_OAUTH_GRANT: "refresh_token",
+      SN_OAUTH_CLIENT_ID: "cid",
+      SN_OAUTH_REFRESH_TOKEN: undefined,
+    },
+    async () => {
+      await withFetch(noFetch, async () => {
+        const r = await runDoctor();
+        assert.deepEqual(r.config.missing, ["oauth_refresh_token"]);
+        assert.match(r.hint, /run `npx servicenow-mcp-ai login`/);
+      });
+    },
+  );
 });

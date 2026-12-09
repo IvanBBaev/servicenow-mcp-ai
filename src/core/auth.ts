@@ -69,7 +69,7 @@ class BasicAuthProvider implements AuthProvider {
     const { user, password } = getCredentials();
     if (!user || !password) {
       throw missingCredential(
-        "ServiceNow Basic auth requires SN_USER and SN_PASSWORD. Use the servicenow_set_credentials tool first.",
+        `ServiceNow Basic auth requires SN_USER and SN_PASSWORD. Use the servicenow_set_credentials tool first. ${SSO_LOGIN_HINT}`,
       );
     }
     return Promise.resolve({ Authorization: basicHeader(user, password) });
@@ -185,6 +185,14 @@ export const AUTH_EXPIRED_HINT =
 export const BASIC_AUTH_401_HINT =
   "The instance rejected the user/password. If they are right, the instance may enforce its basic-auth restriction (glide.authenticate.basic_auth.restriction.enforce): the user then needs a role from glide.authenticate.basic_auth.allowed_roles (snc_basic_auth_api_access by default) or an entry in its allowed_users, or switch the profile to OAuth (SN_AUTH=oauth). `servicenow-mcp-ai doctor` preflights the restriction.";
 
+/**
+ * The way in for a user who signs in through SSO and so has no ServiceNow
+ * password: Basic auth and the OAuth password grant cannot work for them, the
+ * Authorization Code + PKCE `login` command can.
+ */
+export const SSO_LOGIN_HINT =
+  "A user who signs in through SSO has no ServiceNow password, so Basic auth and the OAuth password grant cannot work: use an Authorization Code (PKCE) OAuth client registered on the instance (SN_AUTH=oauth, SN_OAUTH_CLIENT_ID) and run `npx servicenow-mcp-ai login`.";
+
 /** Warn this long before SN_TOKEN_EXPIRES_AT. */
 const TOKEN_EXPIRY_WARN_MS = 24 * 60 * 60 * 1000;
 
@@ -240,7 +248,7 @@ function readOAuthConfig(): OAuthConfig {
   const clientId = authEnv("OAUTH_CLIENT_ID")?.trim() ?? "";
   if (!clientId) {
     throw missingCredential(
-      "OAuth auth requires SN_OAUTH_CLIENT_ID (and usually SN_OAUTH_CLIENT_SECRET).",
+      "OAuth auth requires SN_OAUTH_CLIENT_ID (plus SN_OAUTH_CLIENT_SECRET for a confidential client). For an SSO user, register an Authorization Code (PKCE) client and run `npx servicenow-mcp-ai login`.",
     );
   }
   const rawGrant = authEnv("OAUTH_GRANT")?.trim().toLowerCase() || "password";
@@ -269,7 +277,7 @@ function readOAuthConfig(): OAuthConfig {
   if (grantType === "password") {
     if (!user || !password) {
       throw missingCredential(
-        "OAuth password grant requires SN_USER and SN_PASSWORD.",
+        `OAuth password grant requires SN_USER and SN_PASSWORD. ${SSO_LOGIN_HINT}`,
       );
     }
     cfg.username = user;

@@ -156,6 +156,8 @@ test("the password grant requires SN_USER and SN_PASSWORD", async () => {
     { ...OAUTH, SN_OAUTH_GRANT: "password", SN_USER: undefined },
     async () => {
       await assert.rejects(headers(), /requires SN_USER and SN_PASSWORD/);
+      // An SSO user has no password: the error names the way in.
+      await assert.rejects(headers(), /SSO[\s\S]*servicenow-mcp-ai login/);
     },
   );
 });

@@ -643,6 +643,13 @@ It opens the browser, you approve, and the obtained **refresh token** is stored
 in your env file. The server then runs non-interactively (refresh_token grant) —
 no password is ever stored. PKCE (S256) is always used.
 
+**SSO users:** if you sign in to ServiceNow through SSO, you have no ServiceNow
+password, so Basic auth and the password grant cannot work — `login` is the way in.
+Its browser step goes through the instance's normal sign-in; if that page shows a
+local user/password form, use its SSO link instead. An instance administrator has
+to register the OAuth client first. The not-configured errors and `doctor` point
+an OAuth profile without a client or grant here.
+
 > The OAuth 2.0 **password grant (ROPC) is deprecated** in OAuth 2.1 and disabled
 > on many instances; prefer `login`. `client_credentials` and `refresh_token`
 > grants remain supported for service accounts. See [.env.example](.env.example).
@@ -1075,6 +1082,10 @@ writes nothing.
 `checks[]` (`name`, `ok`, `detail`), `config`, `connection`, `capabilities` and
 `serverStatus` (the `servicenow_get_status` payload) — for example
 `servicenow-mcp-ai doctor --json | jq .checks`. The exit codes are the same.
+`doctor` also runs the instance value through the host policy without a network
+call: a custom domain missing from `SN_ALLOWED_HOSTS` (or a malformed value) is
+reported as a failed `host` check with the exact line to add, exit `2`, even
+before the credentials are complete.
 
 **`support-bundle`** collects the `doctor --json` payload, every `SN_*` setting
 with secrets masked as `***`, `npm ls --omit=dev` (best effort), the tool
