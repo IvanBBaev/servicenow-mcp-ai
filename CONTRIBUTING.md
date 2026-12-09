@@ -272,8 +272,13 @@ taken). Publishing happens **from CI on a version tag**, never from a laptop.
    `git push --follow-tags`.
 4. The [`publish.yml`](.github/workflows/publish.yml) workflow runs on the `v*`
    tag: it checks the tag matches `package.json`, runs `npm run check`, and
-   publishes with `--provenance`. It needs an `NPM_TOKEN` repository secret
-   (an automation/2FA token).
+   publishes with `--provenance` through **npm trusted publishing**: on
+   npmjs.com the package names `IvanBBaev/servicenow-mcp-ai`, workflow
+   `publish.yml` and environment `release` as its trusted publisher, and the
+   job's OIDC token replaces a stored npm token (npm >= 11.5.1 is installed in
+   the job). The optional `NPM_TOKEN` secret is used only to move the `next`
+   dist-tag after a GA publish; without a valid one that step warns and `next`
+   stays behind.
 
 5. MCP bundle (N-51): `npm run mcpb:pack` builds
    `dist/mcpb/servicenow-mcp-ai-<version>.mcpb` from `build/`, the production

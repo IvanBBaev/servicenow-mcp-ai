@@ -17,7 +17,7 @@ on:
 
 permissions:
   contents: read
-  id-token: write # npm provenance (OIDC)
+  id-token: write # npm trusted publishing and provenance (OIDC)
 
 # N-95: one release at a time; a second tag waits instead of racing the first.
 concurrency:
@@ -52,14 +52,23 @@ jobs:
             *-*) echo "NPM_DIST_TAG=next" >> "$GITHUB_ENV" ;;
             *) echo "NPM_DIST_TAG=latest" >> "$GITHUB_ENV" ;;
           esac
+      # npm trusted publishing: the registry trusts this workflow file in the
+      # `release` environment (configured on npmjs.com), and `npm publish`
+      # exchanges the job's OIDC token for a short-lived publish credential, so
+      # no long-lived npm token is stored. It needs npm >= 11.5.1; Node 22
+      # bundles npm 10.
+      - name: npm with trusted publishing (>= 11.5.1)
+        run: npm install -g npm@^11.5.1 && npm --version
       - run: npm publish --provenance --access public --tag "$NPM_DIST_TAG"
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       # N-95 (OD-17 b): a GA publish moves `next` too, so `npm i …@next` never
-      # installs a prerelease older than `latest`.
+      # installs a prerelease older than `latest`. Trusted publishing covers
+      # `npm publish` only, so this step still uses the optional NPM_TOKEN
+      # secret; without a valid one it warns and `next` stays behind (move it by
+      # hand: `npm dist-tag add servicenow-mcp-ai@<version> next`).
       - name: Point the next dist-tag at the GA version
         if: ${{ env.NPM_DIST_TAG == 'latest' }}
         run: npm dist-tag add "servicenow-mcp-ai@${GITHUB_REF_NAME#v}" next
+        continue-on-error: true
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 

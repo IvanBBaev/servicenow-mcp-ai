@@ -165,6 +165,21 @@ test("N-95: the extension and the registry follow a successful npm publish of th
   }
 });
 
+test("publish.yml publishes through npm trusted publishing (OIDC), not a stored token", () => {
+  const wf = read(".github/workflows/publish.yml");
+  assert.match(wf, /^ {2}id-token: write/m);
+  // Trusted publishing needs npm >= 11.5.1, installed before the publish.
+  const upgrade = wf.indexOf("npm install -g npm@^11.5.1");
+  const publish = wf.indexOf("- run: npm publish --provenance");
+  assert.ok(upgrade > 0 && upgrade < publish, "npm upgrade before publish");
+  // The publish step carries no token; only the optional dist-tag move does,
+  // and its failure does not fail the release.
+  const step = wf.slice(publish, wf.indexOf("- name: Point the next dist-tag"));
+  assert.doesNotMatch(step, /NODE_AUTH_TOKEN/);
+  const distTag = wf.slice(wf.indexOf("- name: Point the next dist-tag"));
+  assert.match(distTag, /continue-on-error: true/);
+});
+
 test("H-9: every workflow action is pinned to a commit SHA", () => {
   const dir = path.join(root, ".github/workflows");
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".yml"))) {
