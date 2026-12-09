@@ -569,7 +569,7 @@ export const CANCELLED_HINT =
 
 /** The fix every NOT_CONFIGURED error carries (after the missing fields). */
 export const NOT_CONFIGURED_HINT =
-  "Call servicenow_set_credentials (instance + the auth fields), or set SN_INSTANCE / SN_USER / SN_PASSWORD in the env file and restart; servicenow_get_status shows what is missing.";
+  "Call servicenow_set_credentials (instance + the auth fields), or set the missing keys for the profile's auth method in the env file and restart; servicenow_get_status shows what is missing.";
 
 /** Optional structured fields an error can carry besides status and detail. */
 export interface ServiceNowErrorOptions {

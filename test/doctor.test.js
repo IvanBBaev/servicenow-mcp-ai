@@ -163,7 +163,11 @@ test("a custom domain missing from SN_ALLOWED_HOSTS is refused offline with the 
         const host = doctorChecks(r).find((c) => c.name === "host");
         assert.equal(host.ok, false);
         assert.match(host.hint, /SN_ALLOWED_HOSTS=itsm\.example\.org/);
-        assert.match(formatDoctorReport(r), /host refused/);
+        const text = formatDoctorReport(r);
+        assert.match(text, /host refused/);
+        // The summary already ends with the fix, so no second "Fix:" line.
+        assert.equal(text.split("SN_ALLOWED_HOSTS=itsm.example.org").length, 2);
+        assert.doesNotMatch(text, /^Fix:/m);
       });
     },
   );

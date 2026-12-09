@@ -515,7 +515,12 @@ export function formatDoctorReport(report: DoctorReport): string {
 
   lines.push("");
   lines.push(report.summary);
-  if (report.hint && report.hint !== report.capabilities?.recommendation) {
+  // A not-configured summary already ends with the fix: print it once.
+  if (
+    report.hint &&
+    report.hint !== report.capabilities?.recommendation &&
+    !report.summary.endsWith(report.hint)
+  ) {
     lines.push(`Fix: ${report.hint}`);
   }
   return lines.join("\n");
