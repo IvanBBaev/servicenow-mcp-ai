@@ -178,6 +178,11 @@ test("publish.yml publishes through npm trusted publishing (OIDC), not a stored 
   assert.doesNotMatch(step, /NODE_AUTH_TOKEN/);
   const distTag = wf.slice(wf.indexOf("- name: Point the next dist-tag"));
   assert.match(distTag, /continue-on-error: true/);
+  // A trusted-publisher mismatch fails before the gate, with npm's reason.
+  const preflight = wf.indexOf("- name: npm trusted publishing preflight");
+  assert.ok(preflight > 0 && preflight < wf.indexOf("- run: npm run check"));
+  assert.match(wf, /oidc\/token\/exchange\/package\/servicenow-mcp-ai/);
+  assert.match(wf, /::add-mask::\$id_token/);
 });
 
 test("H-9: every workflow action is pinned to a commit SHA", () => {

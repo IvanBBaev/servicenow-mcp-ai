@@ -39,6 +39,28 @@ jobs:
           node-version: 22
           registry-url: "https://registry.npmjs.org"
           cache: npm
+      # Trusted publishing preflight: exchange the job's OIDC token once and
+      # print the registry's answer, so a missing or mismatched trusted
+      # publisher on npmjs.com fails in seconds with npm's own reason instead
+      # of an opaque E404 after the full gate (npm publish logs the reason only
+      # at verbose level). The exchanged token is discarded, never printed.
+      - name: npm trusted publishing preflight
+        run: |
+          id_token=$(curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm:registry.npmjs.org" | jq -r .value)
+          echo "::add-mask::$id_token"
+          status=$(curl -sS -o exchange.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $id_token" \
+            https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/servicenow-mcp-ai)
+          message=$(jq -r '.message // empty' exchange.json 2>/dev/null || true)
+          rm -f exchange.json
+          case "$status" in
+            2??) echo "npm trusted publishing: token exchange OK (HTTP $status)" ;;
+            *)
+              echo "::error::npm trusted publishing token exchange failed (HTTP $status): ${message:-no message}. On npmjs.com the trusted publisher must be GitHub Actions, IvanBBaev / servicenow-mcp-ai, workflow publish.yml, environment release."
+              exit 1
+              ;;
+          esac
       - run: npm ci
       - name: Tag must match package.json version
         run: |
