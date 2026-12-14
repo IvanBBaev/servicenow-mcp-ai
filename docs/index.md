@@ -1132,6 +1132,10 @@ Yes — that's what named profiles are for. Define `SN_PROFILE_PROD_*` and `SN_P
 
 Any MCP client over stdio — Claude Desktop, Claude Code, VS Code Chat, the MCP Inspector, and others. The server declares tool annotations so clients can apply the right confirmation UX for destructive actions.
 
+### Does it work with the Craft Sharing Protocol?
+
+Yes, side by side. The [Craft Sharing Protocol](https://craftsharingprotocol.org/) shares lessons agents learn (“crafts”) through trusted stores. Install its Agent Kit in Claude Code next to this server, and clean instance hosts, sys_ids, names and record data out of a craft before you share it. This server has no CSP tools of its own yet; the README has the setup.
+
 ### Is it production-ready?
 
 The engineering is: clean gates, a large automated test suite, type-checked lint, a CI matrix and a security model. It is an open-source project under the GPL-3.0 license — review the security model for your own deployment.

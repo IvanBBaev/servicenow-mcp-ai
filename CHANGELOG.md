@@ -5,6 +5,10 @@ The git history is one commit per task.
 
 ## [Unreleased]
 
+### Added
+
+- Craft Sharing Protocol guidance (N-163): a README section and a site FAQ entry on using the CSP Agent Kit next to this server — install, the one line that makes an agent search the craft store, cleaning instance hosts, sys_ids, names and record data out of a craft before sharing it, the kit's telemetry switch and the pre-1.0 version rule. No CSP tools yet. `tools/list`: +0 B.
+
 ### Changed
 
 - Releases publish to npm through npm trusted publishing: `publish.yml` (environment `release`) exchanges its OIDC token for a short-lived publish credential instead of using a stored `NPM_TOKEN`, and installs npm >= 11.5.1 for it. The optional `NPM_TOKEN` now only moves the `next` dist-tag after a GA publish; a missing or expired token warns instead of failing the release.

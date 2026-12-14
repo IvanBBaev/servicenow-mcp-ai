@@ -2232,11 +2232,11 @@ items:
     title: "CSP interop guidance"
     pillar: "N"
     effort: "S"
-    status: "open"
+    status: "done"
     phase: null
-    done: null
+    done: "2026-12-15"
     gates: ["O-26"]
-    notes: "Craft Sharing Protocol (CS-4, CS-6, CS-7, CS-14). A README and `docs/` section on using the CSP Agent Kit next to this server: the one-line agent instruction, sanitizing ServiceNow data before sharing, the Agent Kit telemetry note. +0 B. See [CSP-ANALYSIS-2026-12.md](CSP-ANALYSIS-2026-12.md) §4 A."
+    notes: "**Done 2026-12-15.** Craft Sharing Protocol (CS-4, CS-6, CS-7, CS-14). A README and `docs/` section on using the CSP Agent Kit next to this server: the one-line agent instruction, sanitizing ServiceNow data before sharing, the Agent Kit telemetry note. +0 B. See [CSP-ANALYSIS-2026-12.md](CSP-ANALYSIS-2026-12.md) §4 A."
   - id: "N-164"
     title: "public ServiceNow craft store"
     pillar: "N"

@@ -1631,6 +1631,41 @@ before replacing a skill that is already there).
 
 The subagents and hooks are Claude Code plugin features and do not carry over.
 
+### Craft Sharing Protocol (CSP)
+
+The [Craft Sharing Protocol](https://craftsharingprotocol.org/) is an open
+protocol for sharing what agents learn on the job: a **craft** is a lesson
+from real work (`CRAFT.md` plus optional files), each revision pinned by a
+SHA-256 digest and published to a **store** such as a GitHub repository.
+This server has no CSP tools; it works next to the CSP Agent Kit, which runs
+in Claude Code:
+
+```bash
+claude plugin marketplace add craftsharingprotocol/craftsharingprotocol --sparse .claude-plugin
+claude plugin install csp@craft-sharing-protocol
+# then, in Claude Code: /csp:setup
+```
+
+The kit needs [uv](https://docs.astral.sh/uv/), and the GitHub CLI for GitHub
+stores. With both plugins installed, `/csp:discover` finds crafts before a
+ServiceNow task and `/csp:capture` saves a lesson once a fix is verified.
+
+- **Make the agent look.** Agents rarely search a store on their own. One line
+  in `CLAUDE.md` or `AGENTS.md` does it, for example: _Before ServiceNow work,
+  check the team's CSP crafts with `/csp:discover`._
+- **Clean before you capture.** A ServiceNow session holds instance hosts,
+  sys_ids, user names and record data. Remove them, and every credential,
+  before a draft goes to `/csp:share`: the kit's `clean` step sends the draft to
+  the model before it redacts anything. Never put write-journal entries,
+  support bundles or exported records in a craft.
+- **Telemetry.** The kit's setup asks whether to send usage statistics to the
+  CSP team; `csp telemetry disable` (or `CSP_TELEMETRY=0`) turns them off.
+- **Versions.** CSP is at 0.19.0. Before 1.0 every minor version is
+  incompatible, so keep the kit and your stores on the same version.
+
+A read-only CSP client in this server, behind an opt-in flag, is on the
+roadmap (N-165).
+
 ### Service Portal tree
 
 `servicenow_explain_portal` (`ui`, opt-in) explains a Service Portal (`portal`:
