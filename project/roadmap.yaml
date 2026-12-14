@@ -2228,3 +2228,39 @@ items:
     done: null
     gates: ["O-4", "O-10"]
     notes: "Role review P3 (MC-I7; RR-MC-07). **BREAKING (O-4).** Nest the rarely used flags in one `advanced` object in the next major. ≈ −400 B. Owner decision OD-23 in [TODO.md](TODO.md). See [ROLE-REVIEW-2026-10.md](ROLE-REVIEW-2026-10.md) §6 and [03-mcp-agent-tooling.md](role-review-2026-10/03-mcp-agent-tooling.md)."
+  - id: "N-163"
+    title: "CSP interop guidance"
+    pillar: "N"
+    effort: "S"
+    status: "open"
+    phase: null
+    done: null
+    gates: ["O-26"]
+    notes: "Craft Sharing Protocol (CS-4, CS-6, CS-7, CS-14). A README and `docs/` section on using the CSP Agent Kit next to this server: the one-line agent instruction, sanitizing ServiceNow data before sharing, the Agent Kit telemetry note. +0 B. See [CSP-ANALYSIS-2026-12.md](CSP-ANALYSIS-2026-12.md) §4 A."
+  - id: "N-164"
+    title: "public ServiceNow craft store"
+    pillar: "N"
+    effort: "M"
+    status: "open"
+    phase: null
+    done: null
+    gates: ["O-26"]
+    notes: "Craft Sharing Protocol (CS-8, CS-10). A GitHub-backed CSP store outside this repo, seeded with 10–15 sanitized ServiceNow lessons verified in this project. +0 B. See [CSP-ANALYSIS-2026-12.md](CSP-ANALYSIS-2026-12.md) §4 B."
+  - id: "N-165"
+    title: "read-only CSP client, flag-gated"
+    pillar: "N"
+    effort: "L"
+    status: "open"
+    phase: null
+    done: null
+    gates: ["O-26"]
+    notes: "Craft Sharing Protocol (CS-1, CS-3, CS-11, CS-13). Native TypeScript client behind `SN_CSP=1`: `servicenow_search_crafts` and `servicenow_get_craft`, verified fetch, lifecycle enforcement, human audit bound to the digest. +0 B on every measured profile. Starts after a CSP minor without format breaks or user demand. See [CSP-ANALYSIS-2026-12.md](CSP-ANALYSIS-2026-12.md) §4 C."
+  - id: "N-166"
+    title: "ServiceNow instance as a CSP store"
+    pillar: "N"
+    effort: "L"
+    status: "open"
+    phase: null
+    done: null
+    gates: ["O-27", "O-5"]
+    notes: "Craft Sharing Protocol (CS-9). A `csp-backend` stdio entry serving a CSP store from an instance. Held until CSP specifies an HTTP transport or ServiceNow states its own plan. See [CSP-ANALYSIS-2026-12.md](CSP-ANALYSIS-2026-12.md) §4 D."

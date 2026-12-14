@@ -93,7 +93,7 @@ and to `.cursor/rules/<area>.mdc` for Cursor.
 ## Plan and status
 
 The tracker is `project/ROADMAP-V3.md` (pillars H/M/S/D/E/P/N, owner gates
-O-1…O-25, breaking register B1–B24), its status table mirrored from
+O-1…O-27, breaking register B1–B24), its status table mirrored from
 `project/roadmap.yaml`. Open owner decisions are in `project/TODO.md`; the
 analyses behind the N items are the `project/*-2026-10.md` files. Non-breaking
 items ship on the 2.x line; the breaking cluster goes to 3.0.0, previewed as
