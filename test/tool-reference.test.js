@@ -187,13 +187,22 @@ test("an unknown tool is an InvalidParams McpError with NOT_FOUND", async () => 
 
 test("N-37 / N-54: every tool's reference carries an example call that its input schema accepts", async () => {
   const { z } = await import("zod");
-  const { ALL_TOOLS } = await import("../build/mcp/registry.js");
+  const { ALL_TOOLS, CRAFT_TOOLS } = await import("../build/mcp/registry.js");
   const { TOOL_EXAMPLES } = await import("../build/mcp/tool-examples.js");
   assert.deepEqual(
     Object.keys(TOOL_EXAMPLES).sort(),
-    ALL_TOOLS.map((t) => t.name).sort(),
+    [...ALL_TOOLS, ...CRAFT_TOOLS].map((t) => t.name).sort(),
     "one example per tool, none for a removed tool",
   );
+  // N-165: the flag-gated tools are outside the default surface below.
+  for (const spec of CRAFT_TOOLS) {
+    const example = TOOL_EXAMPLES[spec.name];
+    assert.ok(example.summary.length > 0 && example.summary.length <= 80);
+    assert.ok(
+      z.object(spec.input).safeParse(example.arguments).success,
+      spec.name,
+    );
+  }
   await withServer({ SN_TOOL_PACKAGES: "all" }, async (client) => {
     const { tools } = await client.listTools();
     for (const spec of ALL_TOOLS) {

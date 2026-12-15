@@ -2663,13 +2663,15 @@ SN_TOOL_PACKAGES=table,batch</code></pre>
           </p>
           <h3>Does it work with the Craft Sharing Protocol?</h3>
           <p>
-            Yes, side by side. The
+            Yes. The
             <a href="https://craftsharingprotocol.org/">Craft Sharing Protocol</a>
-            shares lessons agents learn (“crafts”) through trusted stores. Install
-            its Agent Kit in Claude Code next to this server, and clean instance
-            hosts, sys_ids, names and record data out of a craft before you share
-            it. This server has no CSP tools of its own yet; the README has the
-            setup.
+            shares lessons agents learn (“crafts”) through trusted stores. With
+            <code>SN_CSP=1</code> this server reads crafts from local stores in
+            any client. It verifies each revision and asks you to approve it before
+            the agent sees it. To capture and share crafts, install the CSP Agent
+            Kit in Claude Code next to this server, and clean instance hosts,
+            sys_ids, names and record data out of a craft before you share it. The
+            README has the setup.
           </p>
           <h3>Is it production-ready?</h3>
           <p>

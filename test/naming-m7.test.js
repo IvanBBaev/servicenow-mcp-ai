@@ -22,6 +22,7 @@ import {
 import { registerPrompts } from "../build/mcp/prompts.js";
 import { LIST_CHANGED_NOTIFICATIONS } from "../build/mcp/packages.js";
 import {
+  FLAG_GATED_TOOLS,
   TOOLS,
   TOOL_OVERLAPS,
   TOOL_RENAMES,
@@ -99,9 +100,10 @@ const text = (result) => result.content.map((c) => c.text).join("\n");
 // --- the alias map ---------------------------------------------------------------
 
 test("TOOLS names exactly the registered tools", () => {
+  // N-165: the flag-gated tools sit outside the package manifest.
   assert.deepEqual(
     Object.values(TOOLS).sort(),
-    [...REAL_NAMES].sort(),
+    [...REAL_NAMES, ...FLAG_GATED_TOOLS].sort(),
     "naming.ts TOOLS and ALL_TOOLS drifted",
   );
   for (const [key, name] of Object.entries(TOOLS)) {

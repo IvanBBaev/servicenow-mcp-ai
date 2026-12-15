@@ -41,6 +41,22 @@
       "description": "The call conflicts with the current state.",
       "source": "server"
     },
+    "CRAFT_INVALID": {
+      "description": "CSP store content failed verification (digest, size, format, identity or index history); nothing from it was delivered.",
+      "source": "server"
+    },
+    "CRAFT_REVOKED": {
+      "description": "The selected Craft revision is revoked or deleted (or the Craft is deleted) and must not be used.",
+      "source": "policy"
+    },
+    "CRAFT_UNAUDITED": {
+      "description": "No passing user audit is bound to this Craft revision's digest; its content was not delivered.",
+      "source": "policy"
+    },
+    "CRAFT_UNSUPPORTED": {
+      "description": "The store or Craft uses a CSP revision or feature this client does not implement.",
+      "source": "server"
+    },
     "CREDENTIALS_INCOMPLETE": {
       "description": "The credential change would leave a profile that cannot authenticate; nothing was saved.",
       "source": "policy"

@@ -198,6 +198,13 @@ export const TOOL_EXAMPLES: Record<ToolName, ToolExample> = {
     summary: "One catalog item and its variables.",
     arguments: { sys_id: ID },
   },
+  servicenow_get_craft: {
+    summary: "Open a craft a search returned (the user approves the revision).",
+    arguments: {
+      craft_uri:
+        "csp+file:///home/me/crafts#craft_4z3gq4mysx9j79mr9dby5grfgq@sha256:2968a53ca4e4204ade33c197f21dea72e49a75603efd996a3997bd1e63c91e5c",
+    },
+  },
   servicenow_get_change: {
     summary: "One change request.",
     arguments: { sys_id: ID },
@@ -405,6 +412,10 @@ export const TOOL_EXAMPLES: Record<ToolName, ToolExample> = {
   servicenow_search_code: {
     summary: "Script includes that call GlideRecord on sys_user.",
     arguments: { text: "new GlideRecord('sys_user')", type: "script_include" },
+  },
+  servicenow_search_crafts: {
+    summary: "Crafts about encoded query pitfalls.",
+    arguments: { query: "encoded query", limit: 5 },
   },
   servicenow_search_docs: {
     summary: "Search the generated documents.",

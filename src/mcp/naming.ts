@@ -57,6 +57,7 @@ export const TOOLS = {
   get_atf_result: "servicenow_get_atf_result",
   get_attachment: "servicenow_get_attachment",
   get_catalog_item: "servicenow_get_catalog_item",
+  get_craft: "servicenow_get_craft",
   get_change: "servicenow_get_change",
   get_ci: "servicenow_get_ci",
   get_cmdb_meta: "servicenow_get_cmdb_meta",
@@ -103,6 +104,7 @@ export const TOOLS = {
   review_upgrade: "servicenow_review_upgrade",
   run_atf: "servicenow_run_atf",
   search_code: "servicenow_search_code",
+  search_crafts: "servicenow_search_crafts",
   search_docs: "servicenow_search_docs",
   search_knowledge: "servicenow_search_knowledge",
   send_email: "servicenow_send_email",
@@ -124,6 +126,16 @@ export const TOOLS = {
 
 /** Every tool name (v3). */
 export type ToolName = (typeof TOOLS)[keyof typeof TOOLS];
+
+/**
+ * N-165: tools registered outside the package manifest, only behind their
+ * flag (SN_CSP=1), so the default surface and every package count stay as
+ * they are.
+ */
+export const FLAG_GATED_TOOLS: readonly ToolName[] = [
+  TOOLS.search_crafts,
+  TOOLS.get_craft,
+];
 
 /** One renamed tool: its v2 name, its v3 name and why it changed. */
 export interface ToolRename {

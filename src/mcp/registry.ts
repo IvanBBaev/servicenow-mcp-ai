@@ -62,6 +62,8 @@ import { specs as propertiesSpecs } from "../tools/properties.js";
 import { specs as directorySpecs } from "../tools/directory.js";
 import { specs as uiSpecs } from "../tools/ui.js";
 import { specs as adminSpecs } from "../tools/admin.js";
+import { specs as craftSpecs } from "../tools/crafts.js";
+import { readBool } from "../core/settings-manifest.js";
 import {
   ALL_PACKAGES,
   effectivePackages,
@@ -156,6 +158,19 @@ for (const pkg of PACKAGES) {
       );
     }
   }
+}
+
+/**
+ * N-165: the read-only CSP client tools. They are not a manifest package:
+ * registered only under SN_CSP=1 (and not when SN_PACKAGES_DENY names
+ * `crafts`), so tools/list, the package counts and the generated docs are
+ * unchanged by default.
+ */
+export const CRAFT_TOOLS: readonly AnyToolSpec[] = craftSpecs;
+
+/** Whether SN_CSP is on (read per server build, like the other flags). */
+export function cspEnabled(): boolean {
+  return readBool("SN_CSP");
 }
 
 /** Every tool of every package, flattened from the package manifest. */
@@ -462,6 +477,13 @@ export function registerAllTools(
     const handle = register(spec, spec.name, spec.title, spec.description);
     if (apps) linkToolView(server, spec, handle);
     session.addTool(spec.package, spec.name, handle);
+  }
+  if (cspEnabled()) {
+    for (const spec of CRAFT_TOOLS) {
+      if (policyPermits(spec, deniedSet, readOnlySet)) {
+        register(spec, spec.name, spec.title, spec.description);
+      }
+    }
   }
 
   // M-7 (B2): every v2 name is an alias that dispatches to its v3 tool (same

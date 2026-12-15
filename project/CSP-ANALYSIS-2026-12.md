@@ -1,6 +1,6 @@
 # Craft Sharing Protocol (CSP) — integration analysis
 
-**Date:** 2026-12-14 · **Status:** O-26 decided 2026-12-15 (adopt; A and B first, C later); O-27 open ·
+**Date:** 2026-12-14 · **Status:** O-26 decided 2026-12-15 (adopt); N-163 and N-165 (C2, file stores only, no stdio backends) done 2026-12-15; O-27 open ·
 **Baseline:** `main` @ e11f3de (3.2.0), 100 tools in 28 packages; `tools/list` measured today:
 `discovery` 23,531 B / 23,808 B, `core` 26,986 B / 27,136 B, `all` 121,650 B / 122,112 B (headroom 462 B).
 **CSP baseline:** spec 0.19.0, repo `craftsharingprotocol/craftsharingprotocol` @ 2954bbf (2026-12-10).

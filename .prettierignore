@@ -30,3 +30,5 @@ WORKLOG.md
 
 # Local agent worktrees (full repo copies on other branches)
 .claude/
+# N-165: CSP conformance corpus, copied byte-for-byte
+test/fixtures/csp/

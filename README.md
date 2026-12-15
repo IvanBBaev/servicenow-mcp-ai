@@ -781,6 +781,9 @@ Which tools are registered. The admin tools (set_credentials, get_status, use_in
 | `SN_CODESEARCH` | no | `false` | 1.1.0 | Opt in to the Code Search API (`sn_codesearch`) for `servicenow_search_code` (FT-7). When `true` and the plugin is active it replaces the LIKE iteration; falls back to LIKE on any failure. |
 | `SN_EXPERIMENTAL_TASKS` | no | `0` | next | M-9, **experimental**: `1` adds an optional `run_as_task:true` argument to `snapshot_instance`, `compare_instances`, `run_atf`, `check_code_health`, `document_app`, `document_instance` and `query_table` (`format:"file"` only). Such a call returns an MCP task handle at once (`_meta["io.modelcontextprotocol/related-task"]`); the client polls `tasks/get`, reads `tasks/result` (kept 1 h, redacted) or stops it with `tasks/cancel`. Off: schemas unchanged. Built on the SDK's experimental task API. |
 | `SN_MCP_APPS` | no | `0` | next | N-50, MCP Apps (SEP-1865): `1` registers four self-contained `ui://servicenow-mcp/…` HTML views (`text/html;profile=mcp-app`: plan diff, Mermaid diagram, flow explainer, UI Builder page tree) and links the write tools with `apply`, the Mermaid generators, `explain_flow` and `explain_ui_experience` to them through `_meta.ui.resourceUri` — only for a client that advertises the `io.modelcontextprotocol/ui` extension. The views render the tool's own result (no network: a strict CSP in the document and an empty `_meta.ui.csp` on the resource). Off: `tools/list`, resources and every result unchanged. |
+| `SN_CSP` | no | `0` | next | N-165, Craft Sharing Protocol (CSP 0.19.0), read-only: `1` registers `servicenow_search_crafts` and `servicenow_get_craft` over the local stores in `SN_CSP_STORES`. Every revision is verified (manifest digest, file hashes, Craft index history); a Craft's text reaches the agent only after the user approves that exact revision digest through an elicitation prompt. No network, no CSP backend or CLI. Off: `tools/list` and every result unchanged. |
+| `SN_CSP_STORES` | no | — | next | N-165: comma-separated CSP stores in the standard file layout (a folder holding `.csp_store/`): an absolute path or `csp+file:///` URI, or `<csp+https store URI>=<absolute path>` for a local Git checkout of a hosted store (its `csp_store.json` must name that URI). Listing a store is the trust decision; the server only reads it. |
+| `SN_CSP_STATE_FILE` | no | `$XDG_CONFIG_HOME/servicenow-mcp-ai/csp-state.json` | next | N-165: where the CSP client keeps the last accepted Craft index entry per store and Craft (rollback detection, known revocations) and the user's audit approvals, each bound to one revision digest. Written with mode 0600. |
 | `SN_LEGACY_TOOL_NAMES` | no | `0` | next | M-7 (B2), **deprecated bridge for one minor cycle**: every tool name renamed by the v3 naming convention is an alias of its new name — it dispatches to the new tool, accepts the old parameter names, and logs a one-time deprecation warning. Off (the default): the aliases still answer `tools/call` but are left out of `tools/list`. `1` also lists them and accepts the old parameter names on the new tool names. See the rename table in the README. |
 
 #### Access policy and write safety
@@ -1621,8 +1624,8 @@ The [Craft Sharing Protocol](https://craftsharingprotocol.org/) is an open
 protocol for sharing what agents learn on the job: a **craft** is a lesson
 from real work (`CRAFT.md` plus optional files), each revision pinned by a
 SHA-256 digest and published to a **store** such as a GitHub repository.
-This server has no CSP tools; it works next to the CSP Agent Kit, which runs
-in Claude Code:
+This server can read crafts itself (below, opt-in) and works next to the CSP
+Agent Kit, which runs in Claude Code and also captures and shares crafts:
 
 ```bash
 claude plugin marketplace add craftsharingprotocol/craftsharingprotocol --sparse .claude-plugin
@@ -1647,8 +1650,41 @@ ServiceNow task and `/csp:capture` saves a lesson once a fix is verified.
 - **Versions.** CSP is at 0.19.0. Before 1.0 every minor version is
   incompatible, so keep the kit and your stores on the same version.
 
-A read-only CSP client in this server, behind an opt-in flag, is on the
-roadmap (N-165).
+#### Reading crafts from this server (`SN_CSP=1`)
+
+With `SN_CSP=1` the server registers two read-only tools, so crafts also reach
+clients the Agent Kit does not run in (VS Code Copilot, Cursor, Claude
+Desktop). Nothing is installed and nothing is fetched from the network: the
+tools read the stores you list in `SN_CSP_STORES`, each a folder holding the
+standard `.csp_store/` layout.
+
+```bash
+SN_CSP=1
+# a local store, and a Git checkout of a GitHub store read as that store
+SN_CSP_STORES=/home/me/crafts,csp+https://github.com/acme/servicenow-crafts=/home/me/src/servicenow-crafts
+```
+
+- `servicenow_search_crafts` searches the stores' current revisions and
+  returns quoted previews, each with a pinned `craft_uri`. Revoked crafts are
+  hidden and deprecated ones are labelled.
+- `servicenow_get_craft` opens one craft. It verifies the revision (manifest
+  digest, file hashes, the store's index history) and refuses a revoked or
+  deleted one. Then it shows **you** the complete `CRAFT.md` and asks you to
+  approve that exact revision. Only after you approve does the agent get the
+  text, marked as untrusted. Each approval belongs to one revision digest, so
+  a new revision asks again. A client without form elicitation cannot approve,
+  and gets `CRAFT_UNAUDITED`.
+- What the client remembers is kept in `SN_CSP_STATE_FILE` (mode 0600): the
+  last accepted index entry per craft, so a store that rolls back is reported
+  as a fault, and your approvals.
+- Limits: exactly CSP 0.19.0. `CRAFT.md` frontmatter is read with a YAML subset
+  that covers the canonical encoding every publisher writes; block scalars
+  answer `CRAFT_UNSUPPORTED`. Crafts that use `csp_pref` preferences are not
+  delivered yet, and assets are listed but not delivered. There are no writes
+  and no CSP backends. The client passes the specification's conformance
+  cases for parsing, metadata, revision integrity, canonical encoding and index
+  history.
+- Off (the default), `tools/list` is unchanged.
 
 ### Service Portal tree
 

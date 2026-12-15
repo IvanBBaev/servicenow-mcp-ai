@@ -2250,11 +2250,11 @@ items:
     title: "read-only CSP client, flag-gated"
     pillar: "N"
     effort: "L"
-    status: "open"
+    status: "done"
     phase: null
-    done: null
+    done: "2026-12-15"
     gates: ["O-26"]
-    notes: "Craft Sharing Protocol (CS-1, CS-3, CS-11, CS-13). Native TypeScript client behind `SN_CSP=1`: `servicenow_search_crafts` and `servicenow_get_craft`, verified fetch, lifecycle enforcement, human audit bound to the digest. +0 B on every measured profile. Starts after a CSP minor without format breaks or user demand. See [CSP-ANALYSIS-2026-12.md](CSP-ANALYSIS-2026-12.md) §4 C."
+    notes: "**Done 2026-12-15** (started on the owner's request rather than waiting for a stable CSP minor). Craft Sharing Protocol (CS-1, CS-3, CS-11, CS-13). Native TypeScript client behind `SN_CSP=1`, outside the package manifest: `servicenow_search_crafts` and `servicenow_get_craft` over local stores in the standard file layout (`SN_CSP_STORES`; a Git checkout of a hosted store is read under its canonical URI). Scope change from the analysis: no stdio backends are spawned (no CSP CLI or backend on the machine); the server reads `.csp_store/` itself, which the client requirements allow. Verified fetch (§7.2 order, safe file access), lifecycle enforcement, index history against the last accepted entry, human audit through elicitation bound to the digest (`SN_CSP_STATE_FILE`). In-house RFC 8785, strict JSON and a YAML 1.2 subset (no dependency); passes the copied upstream conformance suites (81 cases). Not yet: `csp_pref` preferences, asset delivery, `source` traversal. +0 B on every measured profile. See [CSP-ANALYSIS-2026-12.md](CSP-ANALYSIS-2026-12.md) §4 C."
   - id: "N-166"
     title: "ServiceNow instance as a CSP store"
     pillar: "N"

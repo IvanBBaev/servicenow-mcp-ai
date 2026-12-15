@@ -13,6 +13,7 @@ import {
   registerResources,
 } from "../build/mcp/registry.js";
 import { registerPrompts } from "../build/mcp/prompts.js";
+import { FLAG_GATED_TOOLS } from "../build/mcp/naming.js";
 import { createRuntime } from "../build/core/runtime.js";
 import { TOOL_EXAMPLES } from "../build/mcp/tool-examples.js";
 import { PROFILES, listPublishedTools } from "./surface.js";
@@ -105,8 +106,10 @@ test("every example call validates against its published 2020-12 input schema", 
     );
     checked += 1;
   }
+  // N-165: the flag-gated CSP tools are not on this surface; their examples
+  // are checked in tool-reference.test.js.
   assert.ok(
-    checked >= Object.keys(TOOL_EXAMPLES).length - 1,
+    checked >= Object.keys(TOOL_EXAMPLES).length - 1 - FLAG_GATED_TOOLS.length,
     `${checked} examples`,
   );
 });

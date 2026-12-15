@@ -51,6 +51,10 @@ A failed call returns `isError: true` with one JSON object: `error` (the message
 | `CONFIRM_DECLINED` | policy | The user declined (or could not answer) the destructive-apply confirmation. |
 | `CONFIRM_REQUIRED` | policy | A destructive apply on a prod profile from a client that cannot confirm it. |
 | `CONFLICT` | server | The call conflicts with the current state. |
+| `CRAFT_INVALID` | server | CSP store content failed verification (digest, size, format, identity or index history); nothing from it was delivered. |
+| `CRAFT_REVOKED` | policy | The selected Craft revision is revoked or deleted (or the Craft is deleted) and must not be used. |
+| `CRAFT_UNAUDITED` | policy | No passing user audit is bound to this Craft revision's digest; its content was not delivered. |
+| `CRAFT_UNSUPPORTED` | server | The store or Craft uses a CSP revision or feature this client does not implement. |
 | `CREDENTIALS_INCOMPLETE` | policy | The credential change would leave a profile that cannot authenticate; nothing was saved. |
 | `CREDENTIALS_UNCONFIRMED` | policy | The user did not confirm the credential change; nothing was saved. |
 | `DEADLINE_EXCEEDED` | server | The per-call deadline (SN_DEADLINE_MS) elapsed across attempts. |

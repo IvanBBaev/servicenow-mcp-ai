@@ -215,6 +215,14 @@ export type ServiceNowErrorCode =
   | "TASKS_UNAVAILABLE"
   /** N-10: a record watch would exceed the per-session or per-process cap. */
   | "WATCH_LIMIT"
+  /** N-165: CSP store content failed verification (digest, size, format, identity or index history); nothing from it was delivered. */
+  | "CRAFT_INVALID"
+  /** N-165: the store or Craft uses a CSP revision or feature this client does not implement. */
+  | "CRAFT_UNSUPPORTED"
+  /** N-165: the selected Craft revision is revoked or deleted (or the Craft is deleted) and must not be used. */
+  | "CRAFT_REVOKED"
+  /** N-165: no passing user audit is bound to this Craft revision's digest; its content was not delivered. */
+  | "CRAFT_UNAUDITED"
   /** M-2: a request was refused for a reason no other code names (the status is kept). */
   | "REQUEST_FAILED"
   /** M-2: an unexpected server-side failure (a bug) — the message says what broke. */
@@ -519,6 +527,26 @@ export const ERROR_CODES: Readonly<Record<ServiceNowErrorCode, ErrorCodeInfo>> =
       source: "server",
       description:
         "A record-watch subscription would exceed SN_RECORD_WATCH_MAX_PER_SESSION or SN_RECORD_WATCH_MAX.",
+    },
+    CRAFT_INVALID: {
+      source: "server",
+      description:
+        "CSP store content failed verification (digest, size, format, identity or index history); nothing from it was delivered.",
+    },
+    CRAFT_UNSUPPORTED: {
+      source: "server",
+      description:
+        "The store or Craft uses a CSP revision or feature this client does not implement.",
+    },
+    CRAFT_REVOKED: {
+      source: "policy",
+      description:
+        "The selected Craft revision is revoked or deleted (or the Craft is deleted) and must not be used.",
+    },
+    CRAFT_UNAUDITED: {
+      source: "policy",
+      description:
+        "No passing user audit is bound to this Craft revision's digest; its content was not delivered.",
     },
     REQUEST_FAILED: {
       source: "server",

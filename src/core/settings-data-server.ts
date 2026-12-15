@@ -494,6 +494,38 @@ export const SERVER_ROWS: readonly SettingSpec[] = [
   ),
   bool(
     {
+      key: "SN_CSP",
+      section: "packages",
+      since: NEXT,
+      default: false,
+      defaultText: "`0`",
+      example: "0",
+      description:
+        "N-165, Craft Sharing Protocol (CSP 0.19.0), read-only: `1` registers `servicenow_search_crafts` and `servicenow_get_craft` over the local stores in `SN_CSP_STORES`. Every revision is verified (manifest digest, file hashes, Craft index history); a Craft's text reaches the agent only after the user approves that exact revision digest through an elicitation prompt. No network, no CSP backend or CLI. Off: `tools/list` and every result unchanged.",
+    },
+    ["1", "true"],
+    ["0", "false"],
+  ),
+  list({
+    key: "SN_CSP_STORES",
+    section: "packages",
+    since: NEXT,
+    example:
+      "/home/me/crafts,csp+https://github.com/acme/crafts=/home/me/src/crafts",
+    description:
+      "N-165: comma-separated CSP stores in the standard file layout (a folder holding `.csp_store/`): an absolute path or `csp+file:///` URI, or `<csp+https store URI>=<absolute path>` for a local Git checkout of a hosted store (its `csp_store.json` must name that URI). Listing a store is the trust decision; the server only reads it.",
+  }),
+  filePath({
+    key: "SN_CSP_STATE_FILE",
+    section: "packages",
+    since: NEXT,
+    defaultText: "`$XDG_CONFIG_HOME/servicenow-mcp-ai/csp-state.json`",
+    example: "/home/me/.config/servicenow-mcp-ai/csp-state.json",
+    description:
+      "N-165: where the CSP client keeps the last accepted Craft index entry per store and Craft (rollback detection, known revocations) and the user's audit approvals, each bound to one revision digest. Written with mode 0600.",
+  }),
+  bool(
+    {
       key: "SN_LEGACY_TOOL_NAMES",
       section: "packages",
       since: NEXT,

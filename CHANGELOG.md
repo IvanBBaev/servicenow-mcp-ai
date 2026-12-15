@@ -7,7 +7,8 @@ The git history is one commit per task.
 
 ### Added
 
-- Craft Sharing Protocol guidance (N-163): a README section and a site FAQ entry on using the CSP Agent Kit next to this server — install, the one line that makes an agent search the craft store, cleaning instance hosts, sys_ids, names and record data out of a craft before sharing it, the kit's telemetry switch and the pre-1.0 version rule. No CSP tools yet. `tools/list`: +0 B.
+- Craft Sharing Protocol guidance (N-163): a README section and a site FAQ entry on using the CSP Agent Kit next to this server — install, the one line that makes an agent search the craft store, cleaning instance hosts, sys_ids, names and record data out of a craft before sharing it, the kit's telemetry switch and the pre-1.0 version rule. `tools/list`: +0 B.
+- Read-only Craft Sharing Protocol client (N-165), opt-in with `SN_CSP=1`: `servicenow_search_crafts` and `servicenow_get_craft` read CSP 0.19.0 stores in the standard file layout listed in `SN_CSP_STORES` (a local folder, or a Git checkout of a hosted store read under its canonical URI). Every revision is verified (manifest digest, file sizes, hashes and executable state, canonical identity, Craft index history against the last accepted entry), and revoked or deleted revisions are refused. A craft's text reaches the agent only after the user approves that exact revision digest through an elicitation prompt that shows the complete `CRAFT.md`; approvals and accepted index entries are kept in `SN_CSP_STATE_FILE`. No network access, no CSP CLI or backend, no new dependency. The specification's conformance cases (parsing, metadata, revision, content, canonical JSON and `CRAFT.md` encoding, index digest and history) run in the tests. New error codes: `CRAFT_INVALID`, `CRAFT_UNSUPPORTED`, `CRAFT_REVOKED`, `CRAFT_UNAUDITED`. `tools/list`: +0 B on every measured profile (the tools exist only with `SN_CSP=1`).
 
 ### Changed
 

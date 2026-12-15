@@ -72,7 +72,7 @@ export interface QuestionBinding {
 
 export interface Question {
   /** Why the server asks; a state minted for one purpose answers no other. */
-  purpose: "destructive_apply" | "credential_change";
+  purpose: "destructive_apply" | "credential_change" | "craft_audit";
   /** The inputRequests key on the modern wire. */
   key: string;
   message: string;

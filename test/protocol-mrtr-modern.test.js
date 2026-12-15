@@ -321,7 +321,8 @@ test("mrtr-08: the state is bound to the principal, the method, the tool, the pr
 
 test("mrtr-02: input_required is answered to tools/call only", async () => {
   // Only askUser (input.ts) builds an InputRequiredResult, and only tool
-  // handlers ask: the destructive-apply gate and set_credentials.
+  // handlers ask: the destructive-apply gate, set_credentials and (N-165)
+  // the CSP revision approval in get_craft.
   const src = path.join(import.meta.dirname, "..", "src");
   const builders = [];
   const askers = [];
@@ -343,6 +344,7 @@ test("mrtr-02: input_required is answered to tools/call only", async () => {
     "mcp/confirm.ts",
     "mcp/input.ts",
     "tools/admin.ts",
+    "tools/crafts.ts",
   ]);
 
   await scenario(async (client) => {
