@@ -567,7 +567,11 @@ function validateReferences(
 
 export interface RevisionFile {
   bytes: Uint8Array;
-  executable: boolean;
+  /**
+   * The file's executable state, or null on a filesystem without executable
+   * bits (Windows): the spec then keeps the manifest value and never infers it.
+   */
+  executable: boolean | null;
 }
 
 export interface VerifiedRevision {
@@ -595,7 +599,7 @@ function verifyFile(
   if (sha256Hex(file.bytes) !== record.sha256) {
     throw cspInvalid(`"${path}" does not match its manifest hash.`);
   }
-  if (file.executable !== executable) {
+  if (file.executable !== null && file.executable !== executable) {
     throw cspInvalid(`"${path}" has the wrong executable state.`);
   }
 }
@@ -614,7 +618,7 @@ export function verifyRevision(
   const manifestFile = files.get(MANIFEST_FILE);
   if (!manifestFile)
     throw cspInvalid("The revision has no craft_manifest.json.");
-  if (manifestFile.executable)
+  if (manifestFile.executable === true)
     throw cspInvalid("craft_manifest.json must not be executable.");
   const manifest = parseManifest(manifestFile.bytes);
   const digest = `sha256:${sha256Hex(manifestFile.bytes)}`;

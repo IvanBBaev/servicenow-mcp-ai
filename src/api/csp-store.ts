@@ -52,6 +52,7 @@ import { acceptedEntry, auditVerdict, recordAccepted } from "./csp-state.js";
  */
 
 export const STORE_DIR = ".csp_store";
+const NO_EXEC_BITS = process.platform === "win32";
 const STORE_FILE = "csp_store.json";
 const INDEX_FILE = "craft_index.json";
 const STORE_MAX_BYTES = 1_048_576;
@@ -89,7 +90,10 @@ function encodeSegment(segment: string): string {
 
 /** The canonical `csp+file` StoreUri of an absolute directory. */
 export function fileStoreUri(dir: string): string {
-  const segments = dir.split(sep).filter((s) => s !== "");
+  // Windows accepts both separators; on POSIX a backslash is a name byte.
+  const segments = dir
+    .split(sep === "\\" ? /[\\/]/ : "/")
+    .filter((s) => s !== "");
   return `csp+file:///${segments.map(encodeSegment).join("/")}`;
 }
 
@@ -238,7 +242,11 @@ export function readBeneath(
       if (n > max) throw cspInvalid(`${what} exceeds ${max} bytes.`);
       if (n === buf.length) break;
     }
-    return { bytes: buf.subarray(0, n), executable: (st.mode & 0o111) !== 0 };
+    return {
+      bytes: buf.subarray(0, n),
+      // Windows has no executable bits: the manifest value stands (spec §7.1).
+      executable: NO_EXEC_BITS ? null : (st.mode & 0o111) !== 0,
+    };
   } finally {
     closeSync(fd);
   }

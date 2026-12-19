@@ -19,6 +19,7 @@ import {
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -45,6 +46,8 @@ import { isCraftId, parseCraftUri } from "../build/api/csp-model.js";
 import { baselineEnv, freshRuntime, withEnv } from "./helpers.js";
 
 baselineEnv();
+
+const WINDOWS = process.platform === "win32";
 
 const IDS = [
   "craft_4z3gq4mysx9j79mr9dby5grfgq",
@@ -161,7 +164,8 @@ test("SN_CSP_STORES: paths, csp+file URIs and https mirrors resolve to canonical
   await withStores(
     [
       root,
-      `csp+file://localhost${root}`,
+      // The localhost form of the file URI (RFC 8089), on any platform.
+      pathToFileURL(root).href.replace(/^file:\/\//, "csp+file://localhost"),
       `csp+HTTPS://GitHub.com:443/acme/Crafts=${root}`,
     ],
     () => {
@@ -500,8 +504,10 @@ test("safe file access: links, non-files and oversize files are refused", () => 
     readBeneath(root, ["dir", "f.txt"], 10).bytes.toString(),
     "hello",
   );
-  assert.equal(readBeneath(root, ["dir", "run.sh"], 100).executable, true);
-  assert.equal(readBeneath(root, ["dir", "f.txt"], 10).executable, false);
+  // Windows has no executable bits: the state is unknown, never inferred.
+  const [exec, plain] = WINDOWS ? [null, null] : [true, false];
+  assert.equal(readBeneath(root, ["dir", "run.sh"], 100).executable, exec);
+  assert.equal(readBeneath(root, ["dir", "f.txt"], 10).executable, plain);
   assert.equal(
     code(() => readBeneath(root, ["dir", "link.txt"], 10)),
     "CRAFT_INVALID",
@@ -664,7 +670,8 @@ test("state file: private mode, and a corrupt file fails closed", async () => {
   await withStores([root], (state) => {
     assert.equal(cspStatePath(), state);
     fetchCraft(`${fileStoreUri(root)}#${a}`);
-    assert.equal(statSync(state).mode & 0o777, 0o600);
+    // POSIX mode bits; Windows reports 0o666 for any writable file.
+    if (!WINDOWS) assert.equal(statSync(state).mode & 0o777, 0o600);
     writeFileSync(state, "{not json");
     assert.equal(
       code(() => fetchCraft(`${fileStoreUri(root)}#${a}`)),
