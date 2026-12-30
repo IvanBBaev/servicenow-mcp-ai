@@ -6,15 +6,18 @@ import path from "node:path";
 
 import {
   docsList,
+  docsManifest,
   docsRead,
   docsSearch,
   docsWrite,
 } from "../build/api/docs.js";
 import { ServiceNowError } from "../build/core/errors.js";
+import { baselineEnv } from "./helpers.js";
 
 // Each test file runs in its own process, so a per-file temp docs dir is safe.
 const DOCS_DIR = path.join(os.tmpdir(), `servicenow-mcp-docs-${process.pid}`);
 process.env.SN_DOCS_DIR = DOCS_DIR;
+baselineEnv();
 
 test.before(async () => {
   await fs.rm(DOCS_DIR, { recursive: true, force: true });
@@ -37,6 +40,19 @@ test("docsWrite creates a file and regenerates index.md", async () => {
 
   const index = await fs.readFile(path.join(DOCS_DIR, "index.md"), "utf8");
   assert.match(index, /\[tables\/incident\.md\]\(tables\/incident\.md\)/);
+});
+
+test("index links preserve literal paths and labels", async () => {
+  const file = "Team #1/雪] (100%20).md";
+  await docsWrite(file, "# Notes");
+
+  const index = await fs.readFile(path.join(DOCS_DIR, "index.md"), "utf8");
+  const label = "Team #1/雪\\] (100%20).md";
+  const target = "Team%20%231/%E9%9B%AA%5D%20%28100%2520%29.md";
+  assert.ok(index.includes(`- [${label}](${target}) — Notes`));
+  const entries = await docsManifest();
+  assert.ok(entries.some((entry) => entry.path === file));
+  assert.equal((await docsRead(file)).content, "# Notes");
 });
 
 test("docsRead returns written content", async () => {

@@ -227,8 +227,19 @@ function renderIndex(
   runs: Record<string, ManifestRun> = {},
 ): string {
   const files = entries.filter((e) => !e.path.toLowerCase().endsWith(".json"));
-  const link = (e: ManifestEntry): string =>
-    `- [${e.path}](${e.path})${e.title ? ` — ${e.title}` : ""}`;
+  const link = (e: ManifestEntry): string => {
+    // Keep the label readable and encode each path segment exactly once.
+    const label = e.path
+      .replace(/[\\[\]`*&_<>~]/g, "\\$&")
+      .replace(/\r\n?|\n/g, " ");
+    const target = e.path
+      .split("/")
+      .map(encodeURIComponent)
+      .join("/")
+      .replaceAll("(", "%28")
+      .replaceAll(")", "%29");
+    return `- [${label}](${target})${e.title ? ` — ${e.title}` : ""}`;
+  };
   const lines = [
     "# ServiceNow instance documentation",
     "",
