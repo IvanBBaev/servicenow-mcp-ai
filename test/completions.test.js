@@ -370,6 +370,44 @@ test("damaged manifest rows cannot hide valid docs or schema resources", async (
   });
 });
 
+test("duplicate manifest rows cannot crowd out distinct documents", async () => {
+  await fs.mkdir(DOCS_DIR, { recursive: true });
+  const files = [
+    { path: "a.md", title: "First" },
+    ...Array.from({ length: LIST_CAP }, () => ({ path: "a.md" })),
+    { path: "z.md" },
+  ];
+  await fs.writeFile(
+    path.join(DOCS_DIR, "index.json"),
+    JSON.stringify({ schema_version: 1, files }),
+  );
+  await withEnv(ENV, async () => {
+    const { client, close } = await startServer();
+    try {
+      const docs = (await client.listResources()).resources.filter((r) =>
+        r.uri.startsWith("servicenow://docs/"),
+      );
+      assert.deepEqual(
+        docs.map((r) => r.uri),
+        [
+          "servicenow://docs/a.md",
+          "servicenow://docs/z.md",
+          "servicenow://docs/index.md",
+        ],
+      );
+      assert.equal(docs[0].name, "First");
+      assert.equal(docs.at(-1).description, "Index of all 2 documents");
+      const template = "servicenow://docs/{+path}";
+      assert.deepEqual(await complete(client, template, "path", ""), [
+        "a.md",
+        "z.md",
+      ]);
+    } finally {
+      await close();
+    }
+  });
+});
+
 test("the docs list cap never hides the index entry", async () => {
   await fs.mkdir(DOCS_DIR, { recursive: true });
   const files = Array.from({ length: 150 }, (_, i) => ({

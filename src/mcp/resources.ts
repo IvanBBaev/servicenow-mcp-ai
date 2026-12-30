@@ -862,13 +862,21 @@ async function docsEntries(): Promise<DocsListEntry[]> {
   if (manifest) {
     // A damaged index can contain a lone surrogate that makes encodeURI
     // throw, or non-string labels that invalidate the entire resources list.
+    const seen = new Set<string>();
     return manifest
-      .filter(
-        (e) =>
-          e.path.trim() !== "" &&
-          !e.path.includes("\0") &&
-          !/\p{Cs}/u.test(e.path),
-      )
+      .filter((e) => {
+        if (
+          e.path.trim() === "" ||
+          e.path.includes("\0") ||
+          /\p{Cs}/u.test(e.path) ||
+          seen.has(e.path)
+        ) {
+          return false;
+        }
+        // Keep the first row for each resource before applying the list cap.
+        seen.add(e.path);
+        return true;
+      })
       .map((e) => ({
         path: e.path,
         title: docLabel(e.title),
