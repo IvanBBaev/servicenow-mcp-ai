@@ -173,6 +173,64 @@ test("profile-schema completes profiles and per-profile tables", async () => {
   });
 });
 
+test("unknown profile completions use seeds without reading the active cache", async () => {
+  await withEnv(ENV, async () => {
+    const { client, close } = await startServer();
+    try {
+      await withFetch(schemaFetch, async (calls) => {
+        await client.readResource({ uri: "servicenow://schema/u_local" });
+        const reads = calls.length;
+        const active = "servicenow://schema/{table}";
+        const cached = await complete(client, active, "table", "u_loc");
+        assert.deepEqual(cached, ["u_local"]);
+        for (const uri of [
+          "servicenow://profiles/{profile}/schema/{table}",
+          "servicenow://{profile}/schema/{table}",
+          "servicenow://profiles/{profile}/records/{table}/{sys_id}",
+        ]) {
+          const suggest = (profile, prefix) =>
+            complete(client, uri, "table", prefix, { profile });
+          for (const profile of ["pr", "missing", "current", ""]) {
+            assert.deepEqual(await suggest(profile, "u_"), []);
+            assert.deepEqual(await suggest(profile, "inc"), ["incident"]);
+          }
+          assert.deepEqual(await suggest("DEFAULT", "u_loc"), cached);
+        }
+        assert.equal(calls.length, reads);
+      });
+    } finally {
+      await close();
+    }
+  });
+});
+
+test("document_table treats current as active without falling back for typos", async () => {
+  await withEnv(ENV, async () => {
+    const { client, close } = await startServer();
+    try {
+      await withFetch(schemaFetch, async (calls) => {
+        await client.readResource({ uri: "servicenow://schema/u_local" });
+        const reads = calls.length;
+        const suggest = async (profile) => {
+          const result = await client.complete({
+            ref: { type: "ref/prompt", name: "servicenow_document_table" },
+            argument: { name: "table", value: "u_loc" },
+            context: { arguments: { profile } },
+          });
+          return result.completion.values;
+        };
+        assert.deepEqual(await suggest("current"), ["u_local"]);
+        assert.deepEqual(await suggest(" CURRENT "), ["u_local"]);
+        assert.deepEqual(await suggest("curr"), []);
+        assert.deepEqual(await suggest("prod"), []);
+        assert.equal(calls.length, reads);
+      });
+    } finally {
+      await close();
+    }
+  });
+});
+
 test("docs list comes from the manifest: titles, generated first, index last", async () => {
   await docsWrite("notes.md", "# Hand notes\n\nText.");
   await docsWriteRaw(

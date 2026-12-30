@@ -188,7 +188,12 @@ export function registerPrompts(
             .string()
             .max(ARG_MAX)
             .describe("Table to document, e.g. 'incident'."),
-          (value, context) => completeTable(value, context?.arguments?.profile),
+          (value, context) => {
+            // In docs prompts, "current" means the active profile.
+            const profile = context?.arguments?.profile;
+            const current = profile?.trim().toLowerCase() === "current";
+            return completeTable(value, current ? undefined : profile);
+          },
         ),
         profile: completable(
           z

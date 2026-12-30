@@ -177,13 +177,15 @@ function byPrefix(values: Iterable<string>, prefix = ""): string[] {
 }
 
 /**
- * Table-name completion: tables the schema cache knows for `profile` (or the
- * active profile), then the seed tables.
+ * Only an omitted profile selects the active cache. While a profile name is
+ * incomplete or unknown, suggest just the instance-independent seed tables.
  */
 export function completeTable(value: string, profile?: string): string[] {
   const p = profile?.trim().toLowerCase();
-  const scoped = p && listProfiles().includes(p) ? p : undefined;
-  return byPrefix([...cachedTableNames(scoped), ...SEED_TABLES], value);
+  if (p !== undefined && !listProfiles().includes(p)) {
+    return byPrefix(SEED_TABLES, value);
+  }
+  return byPrefix([...cachedTableNames(p), ...SEED_TABLES], value);
 }
 
 /** Profile-name completion from the configured profiles. */

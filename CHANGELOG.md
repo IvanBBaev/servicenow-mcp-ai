@@ -14,6 +14,10 @@ The git history is one commit per task.
 
 - Releases publish to npm through npm trusted publishing: `publish.yml` (environment `release`) exchanges its OIDC token for a short-lived publish credential instead of using a stored `NPM_TOKEN`, and installs npm >= 11.5.1 for it. The optional `NPM_TOKEN` now only moves the `next` dist-tag after a GA publish; a missing or expired token warns instead of failing the release.
 
+### Fixed
+
+- Table-name completions for an unknown or partially typed profile now suggest only the built-in tables (M-4). The documentation prompt still resolves `current` to the active profile.
+
 ## [3.2.0] - 2026-12-09
 
 ### Added
