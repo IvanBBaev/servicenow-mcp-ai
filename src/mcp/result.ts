@@ -220,15 +220,15 @@ function fittingPage(
 }
 
 /**
- * N-40: cap a paged tabular read by whole records before the generic cap
- * can shorten columns or individual cells and leave a stale page offset.
+ * N-40: cap a tabular read by whole records before the generic cap can
+ * shorten columns or individual cells. Only offset pages can resume by
+ * position. A fetchAll read can follow a keyset cursor instead.
  */
 export function okTabularQueryResult(
   data: Record<string, unknown> &
     ({ rows: unknown[] } | { rows: number; content: string }),
   paging?: QueryPaging,
 ): ToolResult {
-  if (!paging) return ok(data);
   const full = stringify(safe(data));
   const max = getMaxResultChars();
   const count = typeof data.rows === "number" ? data.rows : data.rows.length;
@@ -239,7 +239,8 @@ export function okTabularQueryResult(
   const ends = csv === undefined ? [] : csvRowEnds(csv);
   const prior = typeof data.note === "string" ? `${data.note} ` : "";
   const text = fittingPage(count, max, (kept) => {
-    const next = paging.offset + kept;
+    const next = paging ? paging.offset + kept : undefined;
+    const resume = next === undefined ? "" : `, continue with offset:${next}`;
     return stringify(
       safe({
         ...data,
@@ -247,8 +248,8 @@ export function okTabularQueryResult(
         ...(csv === undefined ? {} : { content: csv.slice(0, ends[kept]) }),
         returned: kept,
         truncated: true,
-        next_offset: next,
-        note: `${prior}Result too large (${full.length} chars > ${max}); kept ${csv === undefined ? "rows" : "content"}: ${kept} of ${count} rows. Narrow the request (filters, fields, limit), continue with offset:${next} or pass format:"file" to write the full result to a file under SN_DOCS_DIR.`,
+        ...(next === undefined ? {} : { next_offset: next }),
+        note: `${prior}Result too large (${full.length} chars > ${max}); kept ${csv === undefined ? "rows" : "content"}: ${kept} of ${count} rows. Narrow the request (filters, fields, limit)${resume} or pass format:"file" to write the full result to a file under SN_DOCS_DIR.`,
       }),
     );
   });
