@@ -383,6 +383,38 @@ test("index.json lists every document and index.md groups them", async () => {
   );
 });
 
+test("the index parses whole Unicode JSON companions after minification", async () => {
+  const dir = path.join(DOCS_DIR, "unicode-store");
+  await withEnv({ SN_DOCS_DIR: dir }, async () => {
+    const file = path.join(dir, "table.json");
+    const stored = await docsWriteRaw(
+      "table.json",
+      JSON.stringify({ label: "Café 🌙" }),
+      [".json"],
+      { ...META, partial: true },
+    );
+    const generated = await fs.readFile(file, "utf8");
+    const compact = JSON.stringify(JSON.parse(generated));
+    await fs.writeFile(file, compact);
+    // A broken file can still have a plausible two-space metadata prefix.
+    await fs.writeFile(path.join(dir, "broken.json"), generated.slice(0, -1));
+    await docsWrite("table.md", "# Table");
+
+    const index = JSON.parse(
+      await fs.readFile(path.join(dir, "index.json"), "utf8"),
+    );
+    const files = new Map(index.files.map((entry) => [entry.path, entry]));
+    assert.equal(files.get("table.md").companion, "table.json");
+    const companion = files.get("table.json");
+    assert.equal(companion.generator, META.generator);
+    assert.equal(companion.source_hash, stored.source_hash);
+    assert.equal(companion.bytes, Buffer.byteLength(compact));
+    assert.equal(companion.partial, true);
+    assert.equal(index.partial, true);
+    assert.equal(files.has("broken.json"), false);
+  });
+});
+
 test("profile option scopes list, read, write and search", async () => {
   const DEV = {
     SN_PROFILE_DEV_INSTANCE: "dev1.service-now.com",

@@ -67,8 +67,10 @@ export async function inspect(
   if (hit?.key === key) return hit.info;
   let info: DocInfo;
   if (path.extname(abs).toLowerCase() === ".json") {
+    // Both the read limit and file size are bytes. A complete UTF-8 document
+    // can contain fewer UTF-16 code units than bytes.
     const fields =
-      head.text.length >= head.size
+      head.size <= headBytes
         ? fieldsOf(head.text, ".json")
         : jsonHeadFields(head.text);
     info = { bytes: head.size, fields, headings: [] };
