@@ -8,6 +8,7 @@ import {
 } from "../core/errors.js";
 import { getMaxResultChars, resultPretty } from "../core/settings.js";
 import { redactRecords } from "./redact.js";
+import { csvRowEnds } from "./result-cap.js";
 import { redactValue } from "../core/redaction.js";
 import type { SnRecord } from "../api/table.js";
 
@@ -202,6 +203,58 @@ export interface QueryPaging {
   offset: number;
 }
 
+/** Keep the largest complete prefix that fits, including its paging note. */
+function fittingPage(
+  count: number,
+  max: number,
+  render: (kept: number) => string,
+): string {
+  let lo = 0;
+  let hi = count - 1;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (render(mid).length <= max) lo = mid;
+    else hi = mid - 1;
+  }
+  return render(lo);
+}
+
+/**
+ * N-40: cap a paged tabular read by whole records before the generic cap
+ * can shorten columns or individual cells and leave a stale page offset.
+ */
+export function okTabularQueryResult(
+  data: Record<string, unknown> &
+    ({ rows: unknown[] } | { rows: number; content: string }),
+  paging?: QueryPaging,
+): ToolResult {
+  if (!paging) return ok(data);
+  const full = stringify(safe(data));
+  const max = getMaxResultChars();
+  const count = typeof data.rows === "number" ? data.rows : data.rows.length;
+  if (full.length <= max || !count) {
+    return { content: [{ type: "text", text: full }] };
+  }
+  const csv = typeof data.content === "string" ? data.content : undefined;
+  const ends = csv === undefined ? [] : csvRowEnds(csv);
+  const prior = typeof data.note === "string" ? `${data.note} ` : "";
+  const text = fittingPage(count, max, (kept) => {
+    const next = paging.offset + kept;
+    return stringify(
+      safe({
+        ...data,
+        rows: Array.isArray(data.rows) ? data.rows.slice(0, kept) : kept,
+        ...(csv === undefined ? {} : { content: csv.slice(0, ends[kept]) }),
+        returned: kept,
+        truncated: true,
+        next_offset: next,
+        note: `${prior}Result too large (${full.length} chars > ${max}); kept ${csv === undefined ? "rows" : "content"}: ${kept} of ${count} rows. Narrow the request (filters, fields, limit), continue with offset:${next} or pass format:"file" to write the full result to a file under SN_DOCS_DIR.`,
+      }),
+    );
+  });
+  return { content: [{ type: "text", text }] };
+}
+
 export function okQueryResult(
   records: SnRecord[],
   total?: number,
@@ -246,15 +299,8 @@ export function okQueryResult(
       note: `Result too large (${fullText.length} chars > ${maxChars}). Showing the first ${kept} of ${records.length} records.${capped ? (info?.truncatedReason === "scan_limit" ? " The full set was itself partial (scan limit reached)." : " The full set was itself capped at SN_MAX_RECORDS.") : ""} Narrow the query, select fewer fields, or lower the limit${paging ? `, continue with offset:${paging.offset + kept}` : ""} — or pass format:"file" to write the full result to a file under SN_DOCS_DIR.`,
       records: records.slice(0, kept),
     });
-  let lo = 0;
-  let hi = records.length - 1;
-  while (lo < hi) {
-    const mid = Math.ceil((lo + hi) / 2);
-    if (truncatedText(mid).length <= maxChars) lo = mid;
-    else hi = mid - 1;
-  }
-  const text = truncatedText(lo);
-  if (lo > 0 || text.length <= maxChars) {
+  const text = fittingPage(records.length, maxChars, truncatedText);
+  if (text.length <= maxChars) {
     return { content: [{ type: "text", text }] };
   }
 

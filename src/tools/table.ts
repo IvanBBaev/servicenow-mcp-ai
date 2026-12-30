@@ -17,6 +17,7 @@ import { ServiceNowError } from "../core/errors.js";
 import {
   ok,
   okQueryResult,
+  okTabularQueryResult,
   queryCompleteness,
   type QueryCompleteness,
   type ToolResult,
@@ -396,15 +397,18 @@ export const specs: AnyToolSpec[] = [
           formulaGuard: csvFormulaGuard(),
           bom: csvBom(),
         });
-        return ok({
-          format: "csv",
-          rows: safe.length,
-          ...(total === undefined ? {} : { total }),
-          ...queryCompleteness(safe.length, total, truncated, info),
-          ...extra,
-          content: csv,
-          _meta: { csv: { escaped, bom } },
-        });
+        return okTabularQueryResult(
+          {
+            format: "csv",
+            rows: safe.length,
+            ...(total === undefined ? {} : { total }),
+            ...queryCompleteness(safe.length, total, truncated, info),
+            ...extra,
+            content: csv,
+            _meta: { csv: { escaped, bom } },
+          },
+          paging,
+        );
       }
       let rows: SnRecord[] = records;
       if (compact && !tabular) {
@@ -416,12 +420,15 @@ export const specs: AnyToolSpec[] = [
       }
       if (format === "table") {
         const { records: safe, redacted } = redactRecords(rows);
-        return ok({
-          ...queryCompleteness(safe.length, total, truncated, info),
-          ...toTableForm(safe, { columns: fields, total, truncated }),
-          ...(redacted > 0 ? { redacted } : {}),
-          ...extra,
-        });
+        return okTabularQueryResult(
+          {
+            ...queryCompleteness(safe.length, total, truncated, info),
+            ...toTableForm(safe, { columns: fields, total, truncated }),
+            ...(redacted > 0 ? { redacted } : {}),
+            ...extra,
+          },
+          paging,
+        );
       }
       if (omit) {
         const columns = fields ?? [...new Set(rows.flatMap(Object.keys))];

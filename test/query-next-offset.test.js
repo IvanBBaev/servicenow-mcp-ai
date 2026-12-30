@@ -115,3 +115,94 @@ test("N-40: next_offset rides along in the csv and table formats", async () => {
   assert.deepEqual(table.body.columns, ["sys_id", "number"]);
   assert.equal(table.body.next_offset, 5);
 });
+
+test("N-40: a capped noCount CSV resumes by record across quoted newlines", async () => {
+  freshRuntime();
+  const result = Array.from({ length: 60 }, (_, i) => ({
+    short_description: `Line ${i}\n"second"`,
+  }));
+  const res = await withEnv({ SN_MAX_RESULT_CHARS: "900" }, () =>
+    withFetch(
+      () => jsonResponse(200, { result }),
+      () =>
+        runSpec(queryTable, {
+          table: "incident",
+          format: "csv",
+          noCount: true,
+          offset: 7,
+          limit: result.length,
+        }),
+    ),
+  );
+  assert.ok(!res.isError, res.content[0].text);
+  const body = JSON.parse(res.content[0].text);
+  assert.ok(body.returned > 0 && body.returned < result.length);
+  assert.equal(body.next_offset, 7 + body.returned);
+  const records = result
+    .slice(0, body.returned)
+    .map((_, i) => `"Line ${i}\n""second"""`);
+  assert.equal(
+    body.content,
+    ["\uFEFFshort_description", ...records].join("\n"),
+  );
+});
+
+for (const format of ["csv", "table"]) {
+  test(`N-40: a capped ${format} page resumes at its first omitted row`, async () => {
+    const args = { table: "incident", limit: 30, offset: 40, format };
+    for (const total of [70, 100]) {
+      const { body } = await call(args, total, {
+        SN_MAX_RESULT_CHARS: "900",
+      });
+      assert.equal(body.truncated, true);
+      assert.ok(JSON.stringify(body).length <= 900);
+      const kept =
+        format === "csv"
+          ? body.content.split("\n").length - 1
+          : body.rows.length;
+      assert.ok(kept > 0 && kept < args.limit);
+      if (format === "csv") assert.equal(body.rows, kept);
+      assert.equal(body.returned, kept);
+      assert.equal(body.next_offset, args.offset + kept);
+      assert.match(
+        body.note,
+        new RegExp(`continue with offset:${args.offset + kept}`),
+      );
+      const next = await call(
+        { ...args, offset: body.next_offset, limit: 1 },
+        total,
+      );
+      const first =
+        format === "csv"
+          ? next.body.content.split("\n")[1].split(",")[1]
+          : next.body.rows[0][1];
+      assert.equal(first, `INC${args.offset + kept}`);
+    }
+  });
+
+  test(`N-40: an oversized first ${format} row does not advance the page`, async () => {
+    freshRuntime();
+    const result = [{ short_description: "x".repeat(2000) }];
+    const res = await withEnv({ SN_MAX_RESULT_CHARS: "900" }, () =>
+      withFetch(
+        () => jsonResponse(200, { result }, { "X-Total-Count": "55" }),
+        () =>
+          runSpec(queryTable, {
+            table: "incident",
+            format,
+            limit: 1,
+            offset: 40,
+          }),
+      ),
+    );
+    assert.ok(!res.isError, res.content[0].text);
+    const body = JSON.parse(res.content[0].text);
+    assert.equal(body.returned, 0);
+    assert.equal(body.next_offset, 40);
+    if (format === "csv") assert.equal(body.content, "\uFEFFshort_description");
+    else {
+      assert.deepEqual(body.columns, ["short_description"]);
+      assert.deepEqual(body.rows, []);
+    }
+  });
+}

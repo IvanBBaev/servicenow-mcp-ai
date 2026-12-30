@@ -22,6 +22,7 @@ The git history is one commit per task.
 - Docs resources and file delivery links now keep `#` and `?` inside the file path so clients can open the intended document (M-4, N-65).
 - Duplicate paths in the local docs index no longer consume multiple resource slots or inflate the document count (M-4).
 - File deliveries with malformed Unicode or NUL characters in the path now keep their text result and omit the unusable resource link (N-65).
+- Size-limited CSV and table pages from `servicenow_query_table` now resume after the last complete row delivered, including when a final page is cut short (N-40).
 
 ## [3.2.0] - 2026-12-09
 
