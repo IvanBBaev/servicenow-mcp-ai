@@ -14,7 +14,11 @@ import {
   describeAllTools,
 } from "../build/mcp/registry.js";
 import { registerPrompts } from "../build/mcp/prompts.js";
-import { LIST_CAP, renderToolsReference } from "../build/mcp/resources.js";
+import {
+  completeProfile,
+  LIST_CAP,
+  renderToolsReference,
+} from "../build/mcp/resources.js";
 import { untrusted, inlineArg } from "../build/mcp/boundary.js";
 import { docsWrite, docsWriteRaw } from "../build/api/docs.js";
 import { currentRuntime } from "../build/core/runtime.js";
@@ -228,6 +232,42 @@ test("document_table treats current as active without falling back for typos", a
     } finally {
       await close();
     }
+  });
+});
+
+test("document_table suggests current once even with a profile of that name", async () => {
+  const env = { ...ENV, SN_PROFILE_CURRENT_INSTANCE: PROD_HOST };
+  await withEnv(env, async () => {
+    const { client, close } = await startServer();
+    try {
+      const { completion } = await client.complete({
+        ref: { type: "ref/prompt", name: "servicenow_document_table" },
+        argument: { name: "profile", value: "CUR" },
+      });
+      assert.deepEqual(completion.values, ["current"]);
+      const uri = "servicenow://profiles/{profile}/schema/{table}";
+      assert.deepEqual(await complete(client, uri, "profile", "cur"), [
+        "current",
+      ]);
+    } finally {
+      await close();
+    }
+  });
+});
+
+test("the current alias shares the profile completion cap", async () => {
+  const profiles = Object.fromEntries(
+    Array.from({ length: LIST_CAP }, (_, i) => [
+      `SN_PROFILE_C${i}_INSTANCE`,
+      PROD_HOST,
+    ]),
+  );
+  await withEnv(profiles, async () => {
+    const values = completeProfile("c", "current");
+    assert.equal(values[0], "current");
+    assert.equal(values.length, LIST_CAP);
+    assert.equal(new Set(values).size, LIST_CAP);
+    assert.equal(completeProfile("c").includes("current"), false);
   });
 });
 

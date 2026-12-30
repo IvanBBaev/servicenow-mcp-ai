@@ -207,7 +207,7 @@ items:
     phase: null
     done: "2026-09-25"
     gates: []
-    notes: "**Done 2026-09-25.** `complete` + `list` (cap 100) on the schema / profile-schema / docs templates from local state only; docs list from the S-14 manifest; `servicenow://reference/tools`; encoded-query reference widened; `src/mcp/boundary.ts` untrusted-content block on prompt arguments and docs resources. Unknown profile names get only seed tables during completion. The document-table prompt resolves `current` to the active profile."
+    notes: "**Done 2026-09-25.** `complete` + `list` (cap 100) on the schema / profile-schema / docs templates from local state only; docs list from the S-14 manifest; `servicenow://reference/tools`; encoded-query reference widened; `src/mcp/boundary.ts` untrusted-content block on prompt arguments and docs resources. Unknown profile names get only seed tables during completion. The document-table prompt resolves `current` to the active profile and includes it once within the completion cap."
   - id: "M-5"
     title: "dynamic packages + listChanged"
     pillar: "M"

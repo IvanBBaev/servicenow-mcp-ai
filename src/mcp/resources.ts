@@ -188,9 +188,9 @@ export function completeTable(value: string, profile?: string): string[] {
   return byPrefix([...cachedTableNames(p), ...SEED_TABLES], value);
 }
 
-/** Profile-name completion from the configured profiles. */
-export function completeProfile(value: string): string[] {
-  return byPrefix(listProfiles(), value);
+/** Prompt aliases share the configured profiles' deduplication and cap. */
+export function completeProfile(value: string, ...aliases: string[]): string[] {
+  return byPrefix([...aliases, ...listProfiles()], value);
 }
 
 /**

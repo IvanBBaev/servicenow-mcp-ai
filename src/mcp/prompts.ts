@@ -202,10 +202,7 @@ export function registerPrompts(
             .describe(
               "Connection profile the documentation is for (default: 'current', the active profile).",
             ),
-          (value = "") => [
-            ...("current".startsWith(value.toLowerCase()) ? ["current"] : []),
-            ...completeProfile(value),
-          ],
+          (value = "") => completeProfile(value, "current"),
         ).optional(),
       }),
     },
