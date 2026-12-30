@@ -17,6 +17,15 @@ const MIME: Readonly<Record<string, string>> = DELIVERY_MIME;
 /** A file-delivery body: cheap pre-check before the JSON parse. */
 const FILE_FORMAT = /"format":\s*"file"/;
 
+/** Preserve nested paths without turning names into queries or fragments. */
+export function fileResourceUri(
+  rel: string,
+  scheme: "docs" | "exports" = "docs",
+): string {
+  const encoded = encodeURI(rel).replaceAll("?", "%3F").replaceAll("#", "%23");
+  return `servicenow://${scheme}/${encoded}`;
+}
+
 /** The link block for a delivered docs-store file, or undefined. */
 export function fileLinkOf(
   text: string,
@@ -36,7 +45,7 @@ export function fileLinkOf(
   if (!mimeType) return undefined;
   return {
     type: "resource_link",
-    uri: `servicenow://${scheme}/${encodeURI(rel)}`,
+    uri: fileResourceUri(rel, scheme),
     name: path.posix.basename(rel),
     mimeType,
     ...(typeof bytes === "number" ? { size: bytes } : {}),

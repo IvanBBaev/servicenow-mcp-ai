@@ -52,6 +52,18 @@ test("N-65: fileLinkOf links each delivered file type", () => {
   );
 });
 
+test("N-65: file links encode literal query and fragment markers", () => {
+  const file = delivery("exports/log?part#2%23.csv");
+  for (const scheme of ["docs", "exports"]) {
+    const link = fileLinkOf(file, scheme);
+    assert.equal(
+      link.uri,
+      `servicenow://${scheme}/exports/log%3Fpart%232%2523.csv`,
+    );
+    assert.equal(link.name, "log?part#2%23.csv");
+  }
+});
+
 test("N-65: fileLinkOf ignores what is not a single-file delivery", () => {
   for (const text of [
     JSON.stringify({ format: "json", path: "default/exports/a.csv" }),

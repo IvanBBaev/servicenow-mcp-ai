@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { policyResourcePayload } from "./policy-view.js";
+import { fileResourceUri } from "./file-link.js";
 import { TOOL_EXAMPLES } from "./tool-examples.js";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
@@ -897,9 +898,6 @@ async function docsEntries(): Promise<DocsListEntry[]> {
   }));
 }
 
-const docsUri = (docPath: string): string =>
-  `servicenow://docs/${encodeURI(docPath)}`;
-
 const docsMime = (docPath: string): string =>
   docPath.toLowerCase().endsWith(".json") ? JSON_MIME : "text/markdown";
 
@@ -966,7 +964,7 @@ export async function listDocsResources(): Promise<{
   const listed = docs.slice(0, hasIndex ? LIST_CAP - 1 : LIST_CAP);
   const resources = await Promise.all(
     listed.map(async (e) => ({
-      uri: docsUri(e.path),
+      uri: fileResourceUri(e.path),
       name: e.title ?? e.path,
       description:
         e.generator === null
@@ -981,7 +979,7 @@ export async function listDocsResources(): Promise<{
   if (hasIndex) {
     const left = docs.length - listed.length;
     resources.push({
-      uri: docsUri(INDEX_PATH),
+      uri: fileResourceUri(INDEX_PATH),
       name: "ServiceNow instance documentation index",
       description:
         `Index of all ${docs.length} documents` +

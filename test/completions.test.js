@@ -331,6 +331,22 @@ test("docs list comes from the manifest: titles, generated first, index last", a
   });
 });
 
+test("docs list preserves a literal hash in a nested filename", async () => {
+  await docsWrite("notes/report #2.md", "# Second report");
+  await withEnv(ENV, async () => {
+    const { client, close } = await startServer();
+    try {
+      const { resources } = await client.listResources();
+      const doc = resources.find((r) => r.name === "Second report");
+      assert.equal(doc.uri, "servicenow://docs/notes/report%20%232.md");
+      const read = await client.readResource({ uri: doc.uri });
+      assert.match(read.contents[0].text, /# Second report/);
+    } finally {
+      await close();
+    }
+  });
+});
+
 test("damaged manifest rows cannot hide valid docs or schema resources", async () => {
   await fs.mkdir(DOCS_DIR, { recursive: true });
   const files = [

@@ -19,6 +19,7 @@ The git history is one commit per task.
 - Table-name completions for an unknown or partially typed profile now suggest only the built-in tables (M-4). The documentation prompt still resolves `current` to the active profile.
 - The document-table prompt now suggests `current` only once, even when a profile has that name, and counts it toward the existing completion cap (M-4).
 - A damaged local docs index no longer hides unrelated resources. Listings and completions skip empty, NUL-containing or malformed Unicode paths, and listings fall back to file names for invalid titles (M-4).
+- Docs resources and file delivery links now keep `#` and `?` inside the file path so clients can open the intended document (M-4, N-65).
 - Duplicate paths in the local docs index no longer consume multiple resource slots or inflate the document count (M-4).
 
 ## [3.2.0] - 2026-12-09
