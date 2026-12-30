@@ -129,6 +129,20 @@ export function unifiedDiff(
     );
     i = end;
   }
+  // Script comparison includes line endings, but splitting removed them.
+  // If no hunk survived, show the first differing separator in the report.
+  if (lines.length === head.length) {
+    let line = 1;
+    let offset = 0;
+    while (offset < aText.length && aText[offset] === bText[offset]) {
+      if (aText[offset] === "\n") line++;
+      offset++;
+    }
+    const change = aText[offset] === "\r" ? "CRLF to LF" : "LF to CRLF";
+    lines.push(
+      `(only line endings differ, first change on line ${line} from ${change})`,
+    );
+  }
   if (lines.length > maxLines) {
     const more = lines.length - maxLines;
     return [...lines.slice(0, maxLines), `… ${more} more line(s)`].join("\n");

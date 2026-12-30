@@ -402,6 +402,11 @@ function s7Fetch(url) {
             "\n",
           ),
         },
+        {
+          sys_id: "si2",
+          name: "LineBreaks",
+          script: prod ? "first();\r\nsecond();" : "first();\nsecond();",
+        },
       ],
     });
   }
@@ -440,6 +445,9 @@ test("compare matches scripts by sys_id and shows a unified diff (S-7)", async (
   // The diff reads a -> b: dev's line removed, prod's added.
   assert.match(renamed.diff, /^-new\(\);$/m);
   assert.match(renamed.diff, /^\+old\(\);$/m);
+  const endings = result.scriptDiffs.find((d) => d.name === "LineBreaks");
+  assert.equal(endings.status, "different_source");
+  assert.match(endings.diff, /first change on line 1 from LF to CRLF/);
   // Record sections are opt-in: the default run neither reads nor counts them.
   assert.equal(result.recordDiffs, undefined);
 
@@ -448,6 +456,7 @@ test("compare matches scripts by sys_id and shows a unified diff (S-7)", async (
     "utf8",
   );
   assert.match(report, /NewUtil → OldUtil/);
+  assert.match(report, /only line endings differ/);
   assert.match(report, /```diff\n--- default\/NewUtil/);
   assert.match(report, /matched by sys_id then name/);
 });

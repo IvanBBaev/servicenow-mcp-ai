@@ -297,7 +297,7 @@ items:
     phase: null
     done: "2026-09-25"
     gates: []
-    notes: "**Done 2026-09-25.** `describe_table` column metadata + opt-in `details` (choices, overrides); seven record snapshot sections, fan-out, `sn_partial` + `resume`; compare matches sys_id then name (`renamed`), unified `diff`, opt-in record `sections`. Drift CLI exit codes unchanged."
+    notes: "**Done 2026-09-25.** `describe_table` column metadata + opt-in `details` (choices, overrides); seven record snapshot sections, fan-out, `sn_partial` + `resume`; compare matches sys_id then name (`renamed`), unified `diff`, opt-in record `sections`. Drift CLI exit codes unchanged. **2026-12-30:** When only line endings differ, the diff reports the first affected line and the direction of the LF/CRLF change."
   - id: "S-8"
     title: "Table API completeness + paging"
     pillar: "S"

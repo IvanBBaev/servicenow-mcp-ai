@@ -2,9 +2,29 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { unifiedDiff } from "../build/api/unified-diff.js";
+import { baselineEnv } from "./helpers.js";
+
+baselineEnv();
 
 test("unifiedDiff returns an empty string for identical texts", () => {
   assert.equal(unifiedDiff("a\nb", "a\nb", "A", "B"), "");
+});
+
+test("unifiedDiff explains line-ending-only changes in either direction", () => {
+  const a = "one\r\ntwo\nthree\r\n";
+  const b = "one\r\ntwo\r\nthree\n";
+  assert.equal(
+    unifiedDiff(a, b, "a", "b"),
+    "--- a\n+++ b\n(only line endings differ, first change on line 2 from LF to CRLF)",
+  );
+  assert.match(unifiedDiff(b, a, "b", "a"), /line 2 from CRLF to LF/);
+  assert.equal(
+    unifiedDiff(a, b, "a", "b", 2),
+    "--- a\n+++ b\n… 1 more line(s)",
+  );
+  const changed = unifiedDiff("one\r\ntwo", "one\nthree", "a", "b");
+  assert.match(changed, /-two\n\+three/);
+  assert.doesNotMatch(changed, /only line endings/);
 });
 
 test("unifiedDiff emits diff -u hunks with three lines of context", () => {
