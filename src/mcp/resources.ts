@@ -850,13 +850,34 @@ type DocsListEntry = Pick<
 
 const INDEX_PATH = "index.md";
 
+const docLabel = (value: unknown): string | null =>
+  typeof value === "string" && value.trim() !== "" ? value : null;
+
 /**
  * The docs store's documents, from index.json (ID-13) — or, before the first
  * write has built it, from a walk of the directory (no titles).
  */
 async function docsEntries(): Promise<DocsListEntry[]> {
   const manifest = await docsManifest();
-  if (manifest) return manifest;
+  if (manifest) {
+    // A damaged index can contain a lone surrogate that makes encodeURI
+    // throw, or non-string labels that invalidate the entire resources list.
+    return manifest
+      .filter(
+        (e) =>
+          e.path.trim() !== "" &&
+          !e.path.includes("\0") &&
+          !/\p{Cs}/u.test(e.path),
+      )
+      .map((e) => ({
+        path: e.path,
+        title: docLabel(e.title),
+        profile: docLabel(e.profile),
+        kind: docLabel(e.kind),
+        generator: docLabel(e.generator),
+        generated_at: docLabel(e.generated_at),
+      }));
+  }
   const { entries } = await docsList();
   return entries.map((e) => ({
     path: e.path,

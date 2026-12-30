@@ -331,6 +331,45 @@ test("docs list comes from the manifest: titles, generated first, index last", a
   });
 });
 
+test("damaged manifest rows cannot hide valid docs or schema resources", async () => {
+  await fs.mkdir(DOCS_DIR, { recursive: true });
+  const files = [
+    { path: "notes/\ud800.md" },
+    { path: "notes/a\0b.md" },
+    { path: "  " },
+    { path: "notes/outline.md", title: 7, generator: false },
+    { path: "notes/🌙.md", title: "Night" },
+  ];
+  await fs.writeFile(
+    path.join(DOCS_DIR, "index.json"),
+    JSON.stringify({ schema_version: 1, files }),
+  );
+  await withEnv(ENV, async () => {
+    const { client, close } = await startServer();
+    try {
+      const { resources } = await client.listResources();
+      assert.ok(resources.some((r) => r.uri === "servicenow://schema/task"));
+      const docs = resources.filter((r) =>
+        r.uri.startsWith("servicenow://docs/"),
+      );
+      assert.equal(docs.length, 3);
+      assert.equal(docs.at(-1).description, "Index of all 2 documents");
+      const outline = docs.find((r) => r.uri.endsWith("/outline.md"));
+      assert.equal(outline.name, "notes/outline.md");
+      assert.equal(outline.description, "hand-written");
+      const night = docs.find((r) => r.name === "Night");
+      assert.equal(night.uri, "servicenow://docs/notes/%F0%9F%8C%99.md");
+      const template = "servicenow://docs/{+path}";
+      assert.deepEqual(await complete(client, template, "path", "notes/"), [
+        "notes/outline.md",
+        "notes/🌙.md",
+      ]);
+    } finally {
+      await close();
+    }
+  });
+});
+
 test("the docs list cap never hides the index entry", async () => {
   await fs.mkdir(DOCS_DIR, { recursive: true });
   const files = Array.from({ length: 150 }, (_, i) => ({
