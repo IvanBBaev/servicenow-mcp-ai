@@ -16,6 +16,7 @@ The git history is one commit per task.
 
 ### Fixed
 
+- The docs index and search now keep the correct title and section when Markdown examples contain shorter fences, a different fence character or text after a fence (S-14).
 - For JSON files that fit within the read limit, the docs index now keeps minified Unicode companions and excludes malformed files even when their first lines look generated (S-14).
 - Table-name completions for an unknown or partially typed profile now suggest only the built-in tables (M-4). The documentation prompt still resolves `current` to the active profile.
 - The document-table prompt now suggests `current` only once, even when a profile has that name, and counts it toward the existing completion cap (M-4).

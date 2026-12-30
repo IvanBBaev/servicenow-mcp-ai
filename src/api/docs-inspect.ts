@@ -37,13 +37,24 @@ const MAX_HEADINGS = 50;
 
 export const LIST_HEAD_BYTES = 8192;
 
+/** A closing fence must match the opener's character and be at least as long. */
+function nextFence(line: string, open?: string): string | undefined {
+  const token = /^\s*(`{3,}|~{3,})/.exec(line);
+  if (!token) return open;
+  const marker = token[1]!;
+  const rest = line.slice(token[0].length);
+  if (open) return marker.startsWith(open) && !rest.trim() ? undefined : open;
+  // A backtick fence cannot have a backtick in its info string.
+  return marker[0] === "`" && rest.includes("`") ? undefined : marker;
+}
+
 /** Headings (h1–h3) outside code fences; the first h1 is the title. */
 function outline(body: string): { title?: string; headings: string[] } {
   let title: string | undefined;
   const headings: string[] = [];
-  let fence = false;
+  let fence: string | undefined;
   for (const line of body.split("\n")) {
-    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+    fence = nextFence(line, fence);
     if (fence) continue;
     const h = /^(#{1,3})\s+(.+?)\s*#*\s*$/.exec(line);
     if (!h) continue;
@@ -282,10 +293,10 @@ export async function docsSearch(
     const lines = content.split("\n");
     const first = fm ? fm[0].split("\n").length - 1 : 0;
     let heading: string | undefined;
-    let fence = false;
+    let fence: string | undefined;
     for (let i = first; i < lines.length; i++) {
       const line = lines[i]!;
-      if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+      fence = nextFence(line, fence);
       const h = fence ? null : /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
       if (h) heading = h[1];
       if (!line.toLowerCase().includes(lower)) continue;

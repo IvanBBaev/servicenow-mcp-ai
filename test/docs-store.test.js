@@ -383,6 +383,44 @@ test("index.json lists every document and index.md groups them", async () => {
   );
 });
 
+test("the index and search keep headings inside Markdown examples out of the outline", async () => {
+  const file = "fences.md";
+  await docsWrite(
+    file,
+    [
+      "````markdown",
+      "```",
+      "# Example fence-hit",
+      "```` with text",
+      "## Another fence-hit",
+      "`````",
+      "# Guide",
+      "~~~markdown",
+      "```",
+      "## Nested fence-hit",
+      "~~~  ",
+      "```inline code```",
+      "## Next",
+      "Outside fence-hit",
+    ].join("\r\n"),
+  );
+  const index = JSON.parse(await read("index.json"));
+  const entry = index.files.find((item) => item.path === file);
+  assert.equal(entry.title, "Guide");
+  assert.deepEqual(entry.headings, ["Guide", "Next"]);
+
+  const { matches } = await docsSearch("fence-hit");
+  assert.deepEqual(
+    matches.filter((m) => m.path === file).map((m) => [m.line, m.heading]),
+    [
+      [3, undefined],
+      [5, undefined],
+      [10, "Guide"],
+      [14, "Next"],
+    ],
+  );
+});
+
 test("the index parses whole Unicode JSON companions after minification", async () => {
   const dir = path.join(DOCS_DIR, "unicode-store");
   await withEnv({ SN_DOCS_DIR: dir }, async () => {
