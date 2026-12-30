@@ -41,6 +41,9 @@ export function fileLinkOf(
   }
   const { format, path: rel, bytes } = (body ?? {}) as Record<string, unknown>;
   if (format !== "file" || typeof rel !== "string") return undefined;
+  // JSON accepts lone surrogates that encodeURI rejects. An optional link
+  // must never turn a successful delivery into a tool error.
+  if (rel.includes("\0") || /\p{Cs}/u.test(rel)) return undefined;
   const mimeType = MIME[path.posix.extname(rel).toLowerCase()];
   if (!mimeType) return undefined;
   return {

@@ -33,6 +33,7 @@ test("N-65: fileLinkOf links each delivered file type", () => {
   const cases = [
     ["default/exports/incident-1.jsonl", "application/x-ndjson"],
     ["default/exports/incident-1.csv", "text/csv"],
+    ["default/exports/notes-\u{1f4dd}.csv", "text/csv"],
     ["default/exports/snapshot-1.json", "application/json"],
     ["default/diagrams/my flow.mmd", "text/plain"],
   ];
@@ -85,6 +86,19 @@ const fakeTool = (body) =>
     input: {},
     handler: async () => body,
   });
+
+test("N-65: malformed file paths preserve the successful text result", async () => {
+  await withEnv({ SN_TOOL_PACKAGES: "core,docs" }, async () => {
+    for (const bad of ["\ud800", "\udc00", "\0"]) {
+      const text = delivery("default/exports/bad" + bad + ".csv");
+      assert.equal(fileLinkOf(text, "exports"), undefined);
+      const original = ok(JSON.parse(text));
+      const result = await runSpec(fakeTool(original), {});
+      assert.ok(!result.isError);
+      assert.deepEqual(result.content, original.content);
+    }
+  });
+});
 
 test("N-65: runSpec links docs, exports without docs, nothing with docs denied", async () => {
   const spec = fakeTool(ok(JSON.parse(delivery("default/exports/a.csv"))));

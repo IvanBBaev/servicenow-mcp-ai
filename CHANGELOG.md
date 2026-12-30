@@ -21,6 +21,7 @@ The git history is one commit per task.
 - A damaged local docs index no longer hides unrelated resources. Listings and completions skip empty, NUL-containing or malformed Unicode paths, and listings fall back to file names for invalid titles (M-4).
 - Docs resources and file delivery links now keep `#` and `?` inside the file path so clients can open the intended document (M-4, N-65).
 - Duplicate paths in the local docs index no longer consume multiple resource slots or inflate the document count (M-4).
+- File deliveries with malformed Unicode or NUL characters in the path now keep their text result and omit the unusable resource link (N-65).
 
 ## [3.2.0] - 2026-12-09
 
