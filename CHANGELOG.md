@@ -16,6 +16,7 @@ The git history is one commit per task.
 
 ### Fixed
 
+- The docs index and search preserve literal trailing hashes in Markdown headings such as `C#`. Both recognize headings indented by up to three spaces (S-14).
 - The local Markdown index now links to document names containing spaces, brackets, parentheses, percent signs or `#`. The JSON manifest keeps the original file names (S-14).
 - The docs index and search now keep the correct title and section when Markdown examples contain shorter fences, a different fence character or text after a fence (S-14).
 - For JSON files that fit within the read limit, the docs index now keeps minified Unicode companions and excludes malformed files even when their first lines look generated (S-14).

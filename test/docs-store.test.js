@@ -421,6 +421,40 @@ test("the index and search keep headings inside Markdown examples out of the out
   );
 });
 
+test("the index and search preserve literal hashes in Markdown headings", async () => {
+  const file = "heading-hashes.md";
+  await docsWrite(
+    file,
+    [
+      "# C#",
+      "first heading-hit",
+      "   ## Using F# ###  ",
+      "second heading-hit",
+      "### Issue##\t#",
+      "    ## Indented code",
+      "third heading-hit",
+      "###### Deep C#",
+      "####### Beyond level six",
+      "last heading-hit",
+    ].join("\r\n"),
+  );
+  const index = JSON.parse(await read("index.json"));
+  const entry = index.files.find((item) => item.path === file);
+  assert.equal(entry.title, "C#");
+  assert.deepEqual(entry.headings, ["C#", "Using F#", "Issue##"]);
+
+  const { matches } = await docsSearch("heading-hit");
+  assert.deepEqual(
+    matches.filter((m) => m.path === file).map((m) => [m.line, m.heading]),
+    [
+      [2, "C#"],
+      [4, "Using F#"],
+      [7, "Issue##"],
+      [10, "Deep C#"],
+    ],
+  );
+});
+
 test("the index parses whole Unicode JSON companions after minification", async () => {
   const dir = path.join(DOCS_DIR, "unicode-store");
   await withEnv({ SN_DOCS_DIR: dir }, async () => {

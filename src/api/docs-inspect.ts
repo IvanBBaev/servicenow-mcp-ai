@@ -48,6 +48,18 @@ function nextFence(line: string, open?: string): string | undefined {
   return marker[0] === "`" && rest.includes("`") ? undefined : marker;
 }
 
+/** In an ATX heading only a space or tab can separate closing hashes from the text. */
+function atxHeading(line: string) {
+  const marker = /^ {0,3}(#{1,6})(?=[ \t])/.exec(line);
+  if (!marker) return undefined;
+  const text = line
+    .slice(marker[0].length)
+    .trimEnd()
+    .replace(/[ \t]#+$/, "")
+    .trim();
+  return text ? { level: marker[1]!.length, text } : undefined;
+}
+
 /** Headings (h1–h3) outside code fences; the first h1 is the title. */
 function outline(body: string): { title?: string; headings: string[] } {
   let title: string | undefined;
@@ -56,10 +68,10 @@ function outline(body: string): { title?: string; headings: string[] } {
   for (const line of body.split("\n")) {
     fence = nextFence(line, fence);
     if (fence) continue;
-    const h = /^(#{1,3})\s+(.+?)\s*#*\s*$/.exec(line);
-    if (!h) continue;
-    if (h[1] === "#" && title === undefined) title = h[2];
-    if (headings.length < MAX_HEADINGS) headings.push(h[2]!);
+    const h = atxHeading(line);
+    if (!h || h.level > 3) continue;
+    if (h.level === 1 && title === undefined) title = h.text;
+    if (headings.length < MAX_HEADINGS) headings.push(h.text);
   }
   return { title, headings };
 }
@@ -297,8 +309,8 @@ export async function docsSearch(
     for (let i = first; i < lines.length; i++) {
       const line = lines[i]!;
       fence = nextFence(line, fence);
-      const h = fence ? null : /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
-      if (h) heading = h[1];
+      const h = fence ? undefined : atxHeading(line);
+      if (h) heading = h.text;
       if (!line.toLowerCase().includes(lower)) continue;
       if (matches.length >= cap) {
         truncated = true;
