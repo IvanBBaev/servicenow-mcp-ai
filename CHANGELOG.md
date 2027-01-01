@@ -16,6 +16,7 @@ The git history is one commit per task.
 
 ### Fixed
 
+- The docs manifest links generated JSON companions even when the file extension uses mixed case, preserving the actual file name (S-14).
 - Document search now shows the match on long lines without splitting Unicode characters (S-14).
 - Truncated document reads keep a literal Unicode replacement character at the byte limit, even when the next character is incomplete (S-14).
 - When only the line endings of a script differ, the comparison report now identifies the first affected line and the change between LF and CRLF (S-7).

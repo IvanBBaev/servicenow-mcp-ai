@@ -91,12 +91,19 @@ async function rebuildIndex(update?: RunsUpdate): Promise<void> {
     .sort();
   const max = getDocsMaxFileBytes();
   const files: ManifestEntry[] = [];
+  const jsonPaths = new Map<string, string>();
   for (const file of docs) {
     const info = await inspect(path.join(root, file), max);
     if (!info) continue;
     const f = isGenerated(info.fields) ? info.fields : undefined;
     if (file.toLowerCase().endsWith(".json")) {
       if (!f) continue;
+      // Match the extension as walk() does, preserving the exact stem and
+      // stored spelling. Prefer the generator's usual lowercase suffix.
+      const stem = file.slice(0, -".json".length);
+      if (file.endsWith(".json") || !jsonPaths.has(stem)) {
+        jsonPaths.set(stem, file);
+      }
       files.push({
         path: file,
         kind: f.sn_kind ?? null,
@@ -124,12 +131,10 @@ async function rebuildIndex(update?: RunsUpdate): Promise<void> {
       ...(f?.sn_partial === "true" ? { partial: true as const } : {}),
     });
   }
-  const jsonPaths = new Set(
-    files.filter((e) => e.path.endsWith(".json")).map((e) => e.path),
-  );
   for (const e of files) {
-    const sibling = e.path.replace(/\.md$/i, ".json");
-    if (sibling !== e.path && jsonPaths.has(sibling)) e.companion = sibling;
+    if (!/\.md$/i.test(e.path)) continue;
+    const sibling = jsonPaths.get(e.path.slice(0, -".md".length));
+    if (sibling) e.companion = sibling;
   }
   const runs = await readRuns(root);
   update?.(runs);

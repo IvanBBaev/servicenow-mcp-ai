@@ -55,6 +55,27 @@ test("index links preserve literal paths and labels", async () => {
   assert.equal((await docsRead(file)).content, "# Notes");
 });
 
+test("the manifest links generated JSON siblings with mixed-case extensions", async () => {
+  const dir = path.join(DOCS_DIR, "companions");
+  await fs.mkdir(dir, { recursive: true });
+  const generated = JSON.stringify({ sn_generated: true });
+  await fs.writeFile(path.join(dir, "table.JsOn"), generated);
+  await fs.writeFile(path.join(dir, "Other.JSON"), generated);
+  await fs.writeFile(path.join(dir, "export.JSON"), "{}");
+  await docsWrite("companions/table.MD", "# Table");
+  await docsWrite("companions/other.md", "# Other");
+  await docsWrite("companions/export.md", "# Export");
+
+  const files = new Map((await docsManifest()).map((e) => [e.path, e]));
+  const sibling = files.get("companions/table.MD").companion;
+  assert.equal(sibling, "companions/table.JsOn");
+  assert.equal((await docsRead(sibling)).content, generated);
+  assert.equal(files.get(sibling).companion, undefined);
+  assert.equal(files.get("companions/other.md").companion, undefined);
+  assert.equal(files.get("companions/export.md").companion, undefined);
+  assert.equal(files.has("companions/export.JSON"), false);
+});
+
 test("docsRead returns written content", async () => {
   await docsWrite("notes.md", "hello world");
   const { content } = await docsRead("notes.md");
