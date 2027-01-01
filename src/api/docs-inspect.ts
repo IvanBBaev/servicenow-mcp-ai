@@ -261,6 +261,34 @@ export interface DocsSearchOptions {
   generated?: boolean;
 }
 
+/** Keep the first literal hit in view without splitting a UTF-16 pair. */
+function searchSnippet(line: string, lower: string): string | undefined {
+  const folded = line.toLowerCase();
+  let hit = folded.indexOf(lower);
+  if (hit < 0) return undefined;
+  const limit = 200;
+  if (line.length <= limit) return line;
+  // Lowercasing can expand a character (e.g. İ). Translate the offset
+  // back to the original line before selecting the surrounding text.
+  let at = hit;
+  if (line.length !== folded.length) {
+    at = 0;
+    for (const char of line) {
+      hit -= char.toLowerCase().length;
+      if (hit < 0) break;
+      at += char.length;
+    }
+  }
+  const before = Math.max(0, Math.floor((limit - lower.length) / 2));
+  let start =
+    at + lower.length <= limit ? 0 : Math.min(at - before, line.length - limit);
+  const first = line.charCodeAt(start);
+  if (first >= 0xdc00 && first <= 0xdfff) start++;
+  const last = line.charCodeAt(start + limit - 1);
+  const split = last >= 0xd800 && last <= 0xdbff;
+  return line.slice(start, start + limit - (split ? 1 : 0));
+}
+
 /**
  * Search the docs for a literal substring, returning a snippet (and the
  * nearest heading) per match. Frontmatter is not searched. Files over
@@ -311,7 +339,8 @@ export async function docsSearch(
       fence = nextFence(line, fence);
       const h = fence ? undefined : atxHeading(line);
       if (h) heading = h.text;
-      if (!line.toLowerCase().includes(lower)) continue;
+      const snippet = searchSnippet(line.trim(), lower);
+      if (snippet === undefined) continue;
       if (matches.length >= cap) {
         truncated = true;
         break;
@@ -319,7 +348,7 @@ export async function docsSearch(
       const match: DocMatch = {
         path: entry.path,
         line: i + 1,
-        snippet: line.trim().slice(0, 200),
+        snippet,
       };
       if (heading !== undefined) match.heading = heading;
       matches.push(match);

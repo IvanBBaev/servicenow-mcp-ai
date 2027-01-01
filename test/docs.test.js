@@ -78,6 +78,30 @@ test("docsSearch finds a substring with a line number", async () => {
   assert.match(match.snippet, /find me/);
 });
 
+test("docsSearch shows the literal hit in long Unicode lines", async () => {
+  const file = "long-lines.md";
+  const hit = "Go.[x]";
+  const lines = [
+    "  " + "İ".repeat(250) + hit + "z".repeat(400),
+    "a".repeat(300) + hit,
+    hit + "b".repeat(193) + "📄",
+    "📄".repeat(150) + hit + "c".repeat(300),
+  ];
+  await docsWrite(file, lines.join("\n"));
+  const { matches } = await docsSearch("go.[X]");
+  const results = matches.filter((m) => m.path === file);
+  assert.deepEqual(
+    results.map((m) => m.line),
+    [1, 2, 3, 4],
+  );
+  for (const { line, snippet } of results) {
+    assert.ok(snippet.includes(hit));
+    assert.ok(lines[line - 1].includes(snippet));
+    assert.ok(snippet.length <= 200);
+    assert.equal(Buffer.from(snippet).toString(), snippet);
+  }
+});
+
 test("docsRead rejects path traversal", async () => {
   await assert.rejects(
     () => docsRead("../escape.md"),
