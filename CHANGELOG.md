@@ -16,6 +16,7 @@ The git history is one commit per task.
 
 ### Fixed
 
+- Truncated document reads keep a literal Unicode replacement character at the byte limit, even when the next character is incomplete (S-14).
 - When only the line endings of a script differ, the comparison report now identifies the first affected line and the change between LF and CRLF (S-7).
 - The docs index and search preserve literal trailing hashes in Markdown headings such as `C#`. Both recognize headings indented by up to three spaces (S-14).
 - Size-limited `fetchAll` queries keep complete table and CSV rows and report how many fit. An oversized first record no longer becomes a partial row. Cursor reads still omit `next_offset` (N-40).

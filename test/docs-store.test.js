@@ -591,6 +591,23 @@ test("docsRead of a large document skips a partial multi-byte tail", async () =>
   });
 });
 
+test("docsRead preserves a complete replacement character at the byte limit", async () => {
+  const file = "literal-replacement.md";
+  const prefix = "\uFEFFa\uFFFD";
+  const content = prefix + "🌙b";
+  await fs.writeFile(path.join(DOCS_DIR, file), content);
+  for (const extra of [0, 1, 2, 3, 4]) {
+    const limit = Buffer.byteLength(prefix) + extra;
+    await withEnv({ SN_DOCS_MAX_FILE_BYTES: String(limit) }, async () => {
+      const doc = await docsRead(file);
+      assert.equal(doc.content, extra === 4 ? prefix + "🌙" : prefix);
+      assert.equal(doc.truncated, true);
+      assert.equal(doc.bytes, Buffer.byteLength(content));
+    });
+  }
+  assert.equal((await docsRead(file)).content, content);
+});
+
 test("a generator run opens index.json in a docs folder that does not exist yet", async () => {
   const { docsRunBegin, docsRunEnd } =
     await import("../build/api/docs-manifest.js");

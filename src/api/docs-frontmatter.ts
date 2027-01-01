@@ -1,4 +1,5 @@
 import { promises as fs } from "node:fs";
+import { StringDecoder } from "node:string_decoder";
 import { getCredentials } from "../core/config.js";
 import { ServiceNowError } from "../core/errors.js";
 import { sha256Hex } from "../core/write-journal.js";
@@ -242,13 +243,14 @@ export async function readHead(
     const n = Math.min(size, max);
     const buf = Buffer.alloc(n);
     const { bytesRead } = await handle.read(buf, 0, n, 0);
-    const text = buf.subarray(0, bytesRead).toString("utf8");
-    // A cut can split a multi-byte character; drop the partial tail.
-    return {
-      text: n < size ? text.replace(/\uFFFD+$/, "") : text,
-      size,
-      mtimeMs,
-    };
+    const bytes = buf.subarray(0, bytesRead);
+    // A streaming decoder holds back incomplete bytes without dropping a
+    // literal U+FFFD that is part of the document at the cut.
+    const text =
+      bytesRead < size
+        ? new StringDecoder("utf8").write(bytes)
+        : bytes.toString("utf8");
+    return { text, size, mtimeMs };
   } finally {
     await handle.close();
   }
