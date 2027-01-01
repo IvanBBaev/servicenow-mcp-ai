@@ -136,6 +136,35 @@ test("the fixture's guides are all mapped in GUIDE_COVERAGE: no guide drift", ()
   );
 });
 
+test("losing only the Guides heading reports one format change", () => {
+  const input = {
+    baseline: "4.12.2",
+    sdkApis: ["Table"],
+    distTags: { latest: "4.12.2" },
+    guideCoverage: { "alias-guide": ["SRV-9"] },
+    llmsText: [
+      "## Guides",
+      "- [alias-guide](https://x.test/guides/alias-guide)",
+      "## API Reference",
+      "- [table-api](https://x.test/api/table-api)",
+    ].join("\n"),
+  };
+  const clean = computeDrift(input);
+  assert.equal(clean.drift, false);
+  const report = computeDrift({
+    ...input,
+    llmsText: input.llmsText.replace("## Guides", "## Tutorials"),
+  });
+  assert.equal(report.drift, true);
+  assert.deepEqual(report.docs, clean.docs);
+  assert.equal(report.guides, null);
+  assert.equal(report.findings.length, 1);
+  assert.match(report.findings[0], /no `## Guides` section/);
+  const md = renderMarkdown(report);
+  assert.match(md, /no `## Guides` section/);
+  assert.doesNotMatch(md, /No drift|Mapped guides without a docs page/);
+});
+
 test("computeDrift flags an unmapped guide and a mapped guide without a page", () => {
   const report = computeDrift(
     base({
@@ -274,6 +303,7 @@ test("computeDrift: a next-only API that reaches the docs asks for promotion; no
     baseline: "4.12.2",
     sdkApis: ["Table"],
     distTags: { latest: "4.12.2" },
+    guideCoverage: {},
     llmsText: "## API Reference\n- [table-api](https://x.test/api/table-api)",
   });
   assert.equal(clean.drift, false);

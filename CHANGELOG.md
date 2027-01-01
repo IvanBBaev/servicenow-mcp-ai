@@ -16,6 +16,7 @@ The git history is one commit per task.
 
 ### Fixed
 
+- The weekly SDK report flags a missing Guides section even when API Reference still parses, keeping the API comparison and avoiding a false clean result (P-4).
 - The docs index and search keep headings in the right section when indented code contains a Markdown fence marker (S-14).
 - The docs manifest links generated JSON companions even when the file extension uses mixed case, preserving the actual file name (S-14).
 - Document search now shows the match on long lines without splitting Unicode characters (S-14).

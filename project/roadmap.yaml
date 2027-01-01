@@ -531,7 +531,7 @@ items:
     phase: null
     done: "2026-09-24"
     gates: []
-    notes: '**Done 2026-09-24.** `scripts/sdk-drift.mjs` (`npm run sdk:drift`) + weekly `sdk-drift.yml` tracking issue; `SDK_NEXT_APIS = ["DatabaseView"]`; not in the gate. 2026-10-09: SDK re-pinned to 4.13.6 (O-7); `DatabaseView` promoted to `SDK_APIS`, `SDK_NEXT_APIS` empty.'
+    notes: '**Done 2026-09-24.** `scripts/sdk-drift.mjs` (`npm run sdk:drift`) + weekly `sdk-drift.yml` tracking issue; `SDK_NEXT_APIS = ["DatabaseView"]`; not in the gate. 2026-10-09: SDK re-pinned to 4.13.6 (O-7); `DatabaseView` promoted to `SDK_APIS`, `SDK_NEXT_APIS` empty. The report flags a missing Guides section when API Reference still parses and guide coverage is configured.'
   - id: "P-5"
     title: "`list_artifacts` / `get_artifact`"
     pillar: "P"

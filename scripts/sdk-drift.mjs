@@ -304,6 +304,17 @@ export function computeDrift({
   }
 
   const guides = diffGuides(llmsText, guideCoverage, findings);
+  // The guide heading can change independently of the API index. Report
+  // one format change instead of claiming every mapped guide was removed.
+  if (
+    guides === null &&
+    docs !== null &&
+    Object.keys(guideCoverage).length > 0
+  ) {
+    findings.push(
+      "The docs index has no `## Guides` section. Check the index format before comparing mapped guides.",
+    );
+  }
 
   const nextOnly = nextApis.map((api) => {
     const descriptors = types
@@ -350,8 +361,6 @@ export function computeDrift({
  */
 function diffGuides(llmsText, guideCoverage, findings) {
   const parsed = parseLlmsGuides(llmsText);
-  // No Guides section is neutral: a format change already shows as a
-  // missing API Reference section.
   if (parsed === null) return null;
   const listed = new Set(parsed.map((g) => g.slug));
   const newGuides = parsed.filter((g) => !Object.hasOwn(guideCoverage, g.slug));
