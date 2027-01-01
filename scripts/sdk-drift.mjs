@@ -217,7 +217,7 @@ function prefixWidth(prefix) {
   return column;
 }
 
-/** The `- [name](url)` links of one `## <heading>` section, lower-cased. */
+/** The Markdown list links of one `## <heading>` section, lower-cased. */
 function parseSection(text, heading, normalize = (slug) => slug) {
   const header = new RegExp(
     `^ {0,3}##[ \\t]+${heading}([ \\t]+#+)?[ \\t]*$`,
@@ -242,6 +242,13 @@ function parseSection(text, heading, normalize = (slug) => slug) {
       fence = undefined;
     }
     if (indent >= margins.at(-1) + 4) continue;
+    const margin = bullet ? prefixWidth(prefix) : indent;
+    // Five or more columns after a list marker start indented code.
+    // Only the first column belongs to the margin of the enclosing item.
+    if (!fence && bullet && margin > indent + bullet.length + 4) {
+      margins.push(indent + bullet.length + 1);
+      continue;
+    }
     const marker = /^(`{3,}|~{3,})(.*)$/s.exec(
       line.slice(fence ? leading.length : prefix.length),
     );
@@ -253,17 +260,21 @@ function parseSection(text, heading, normalize = (slug) => slug) {
     }
     if (marker && !(marker[1][0] === "`" && marker[2].includes("`"))) {
       fence = marker[1];
-      if (bullet) margins.push(prefixWidth(prefix));
+      if (bullet) margins.push(margin);
       continue;
     }
+    // A heading inside a list belongs to that item. Only a heading
+    // outside the list can start or end an index section.
+    if (!bullet && margins.length > 1) continue;
     if (!links) {
       if (header.test(line)) links = [];
-      else if (bullet) margins.push(prefixWidth(prefix));
+      else if (bullet) margins.push(margin);
       continue;
     }
     if (/^ {0,3}#{1,2}(?:[ \t]|$)/.test(line)) break;
-    if (bullet) margins.push(prefixWidth(prefix));
-    const m = /^\s*[-*]\s*\[([^\]]+)\]\(([^)\s]+)\)/.exec(line);
+    if (!bullet) continue;
+    margins.push(margin);
+    const m = /^\[([^\]]+)\]\(([^)\s]+)\)/.exec(line.slice(prefix.length));
     if (!m) continue;
     let url;
     try {

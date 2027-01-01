@@ -17,6 +17,7 @@ The git history is one commit per task.
 
 ### Fixed
 
+- The weekly SDK report recognises API and guide links in ordered and plus-sign lists. Headings inside list items do not change sections. Indented code after a list marker can no longer hide a missing page (P-4).
 - The weekly SDK drift report now names the affected snapshot, instance comparison, portal, code health, lint and table logic tools. Markup-only types such as UI Macro still count toward code health without being listed for JavaScript linting (P-4).
 - The weekly SDK report counts repeated links and embedded views of a page once per section. Distinct pages matching the same API each count toward the total. Other query parameters still distinguish pages (P-4).
 - The weekly SDK report skips indented Markdown examples while retaining nested API and guide links. A sample link can no longer hide a missing page (P-4).

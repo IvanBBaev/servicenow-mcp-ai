@@ -214,6 +214,24 @@ test("nested SDK fences hide sample pages and headings only inside the list", ()
   }
 });
 
+test("nested headings cannot start or end an SDK index section", () => {
+  const text = [
+    "1. Examples",
+    "   ## API Reference",
+    "   - [Sample-API](https://x.test/api/sample)",
+    "## API Reference",
+    "- Core",
+    "  ## Guides",
+    "  - [Table-API](https://x.test/api/table)",
+    " ## Guides",
+    "- [Real](https://x.test/guide)",
+  ].join("\n");
+  assert.deepEqual(parseLlmsApis(text), [
+    { slug: "table", path: "/api/table" },
+  ]);
+  assert.deepEqual(parseLlmsGuides(text), [{ slug: "real", path: "/guide" }]);
+});
+
 test("an SDK index can nest real pages under list groups", () => {
   const text = [
     "## Guides",
@@ -234,6 +252,52 @@ test("an SDK index can nest real pages under list groups", () => {
     { slug: "second", path: "/second" },
     { slug: "third", path: "/third" },
   ]);
+});
+
+test("SDK page matches use the same markers as nested list groups", () => {
+  const report = computeDrift({
+    baseline: "4.13.6",
+    distTags: { latest: "4.13.6" },
+    sdkApis: ["Table", "JsInclude", "CssInclude"],
+    guideCoverage: { "table-guide": [], "include-guide": [] },
+    llmsText: [
+      "## API Reference",
+      "+ [Table-API](https://x.test/api/table)",
+      "1. Includes",
+      "    1) [JsInclude-API](https://x.test/api/jsinclude)",
+      "    2)\t[CssInclude-API](https://x.test/api/cssinclude)",
+      "## Guides",
+      "1. [Table-Guide](https://x.test/guides/table)",
+      "   +    [Include-Guide](https://x.test/guides/include)",
+    ].join("\n"),
+  });
+  assert.deepEqual(report.docs.matched, ["CssInclude", "JsInclude", "Table"]);
+  assert.equal(report.guides.mapped, 2);
+  assert.deepEqual(report.toolReview, []);
+  assert.equal(report.drift, false);
+});
+
+test("code after a marker and prose cannot hide missing SDK pages", () => {
+  const report = computeDrift({
+    baseline: "4.13.6",
+    distTags: { latest: "4.13.6" },
+    sdkApis: ["Table", "JsInclude"],
+    types: liveRegistry.ARTIFACT_TYPES,
+    guideCoverage: { "table-guide": [] },
+    llmsText: [
+      "## API Reference",
+      "-     [JsInclude-API](https://x.test/api/jsinclude)",
+      "      - [Fake-API](https://x.test/api/fake)",
+      "-[JsInclude-API](https://x.test/api/jsinclude)",
+      "-    [Table-API](https://x.test/api/table)",
+      "## Guides",
+      "*\t\t[Table-Guide](https://x.test/guides/table)",
+    ].join("\n"),
+  });
+  assert.equal(report.docs.listed, 1);
+  assert.deepEqual(report.docs.missingFromDocs, ["JsInclude"]);
+  assert.deepEqual(report.guides.missingGuides, ["table-guide"]);
+  assert.match(renderMarkdown(report), /JsInclude.*sp_js_include/);
 });
 
 test("SDK API and guide indexes count an embedded page once per section", () => {
