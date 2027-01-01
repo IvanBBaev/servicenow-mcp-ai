@@ -153,6 +153,88 @@ test("SDK pages ignore fenced examples and respect section boundaries", () => {
   assert.equal(parseLlmsGuides("~~~\n## Guides\n" + example), null);
 });
 
+test("indented SDK examples cannot conceal an absent API or guide", () => {
+  const report = computeDrift({
+    baseline: "4.13.6",
+    distTags: { latest: "4.13.6" },
+    sdkApis: ["Table", "JsInclude"],
+    types: liveRegistry.ARTIFACT_TYPES,
+    guideCoverage: { "table-guide": [], "include-guide": [] },
+    llmsText: [
+      "## API Reference",
+      "",
+      "    - [JsInclude-API](https://x.test/api/jsinclude)",
+      "\t* [Example-API](https://x.test/api/example)",
+      "",
+      "   - [Table-API](https://x.test/api/table)",
+      "## Guides",
+      "",
+      "  \t- [Include-Guide](https://x.test/guides/include)",
+      "",
+      "* [Table-Guide](https://x.test/guides/table)",
+    ].join("\r\n"),
+  });
+  assert.equal(report.docs.listed, 1);
+  assert.deepEqual(report.docs.matched, ["Table"]);
+  assert.deepEqual(report.docs.missingFromDocs, ["JsInclude"]);
+  assert.equal(report.guides.listed, 1);
+  assert.deepEqual(report.guides.missingGuides, ["include-guide"]);
+  assert.deepEqual(
+    report.toolReview.map((row) => row.api),
+    ["JsInclude"],
+  );
+  assert.match(renderMarkdown(report), /JsInclude.*sp_js_include/);
+});
+
+test("nested SDK fences hide sample pages and headings only inside the list", () => {
+  for (const opening of [
+    ["- Core", "", "    ~~~md"],
+    ["- Core", "\t~~~md"],
+    ["- ~~~md"],
+  ]) {
+    const text = [
+      "## API Reference",
+      ...opening,
+      "    - [Fake-API](https://x.test/api/fake)",
+      "  ## Guides",
+      "    - [Sample](https://x.test/sample)",
+      "    ~~~",
+      "    - [Table-API](https://x.test/api/table)",
+      "## Guides",
+      "1. Snippets",
+      "    ```md",
+      "    - [Example](https://x.test/example)",
+      "- [Real](https://x.test/guide)",
+    ].join("\n");
+    assert.deepEqual(parseLlmsApis(text), [
+      { slug: "table", path: "/api/table" },
+    ]);
+    assert.deepEqual(parseLlmsGuides(text), [{ slug: "real", path: "/guide" }]);
+  }
+});
+
+test("an SDK index can nest real pages under list groups", () => {
+  const text = [
+    "## Guides",
+    "- Core",
+    "",
+    "      - [Example](https://x.test/example)",
+    "",
+    "    - [First](https://x.test/first)",
+    "\t- [Second](https://x.test/second)",
+    "1. More",
+    "    * [Third](https://x.test/third)",
+    "### Appendix",
+    "",
+    "    - [Example](https://x.test/example)",
+  ].join("\n");
+  assert.deepEqual(parseLlmsGuides(text), [
+    { slug: "first", path: "/first" },
+    { slug: "second", path: "/second" },
+    { slug: "third", path: "/third" },
+  ]);
+});
+
 test("page aliases require a registry target and retain its spelling", () => {
   const input = {
     baseline: "4.12.2",

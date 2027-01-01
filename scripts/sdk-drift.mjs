@@ -213,6 +213,13 @@ export function parseLlmsGuides(text) {
   return parseSection(text, "Guides");
 }
 
+// Markdown advances tabs to the next four-column stop.
+function prefixWidth(prefix) {
+  let column = 0;
+  for (const char of prefix) column += char === "\t" ? 4 - (column % 4) : 1;
+  return column;
+}
+
 /** The `- [name](url)` links of one `## <heading>` section, lower-cased. */
 function parseSection(text, heading) {
   const header = new RegExp(
@@ -221,23 +228,43 @@ function parseSection(text, heading) {
   );
   let links = null;
   let fence;
+  const margins = [0];
   for (const line of String(text).split(/\r?\n/)) {
     // The standalone weekly job has no compiled Markdown inspector. Match
     // its fence rules so example indexes cannot add or hide SDK pages.
-    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    // Both code indentation and fence markers are relative to the list
+    // item's margin, even before we reach the requested section.
+    const [prefix, leading, bullet] =
+      /^([ \t]*)(?:([-+*]|\d{1,9}[.)])[ \t]+)?/.exec(line);
+    if (leading.length === line.length) continue;
+    const indent = prefixWidth(leading);
+    while (margins.at(-1) > indent) {
+      margins.pop();
+      // Leaving a list also ends an unclosed fence inside that list.
+      fence = undefined;
+    }
+    if (indent >= margins.at(-1) + 4) continue;
+    const marker = /^(`{3,}|~{3,})(.*)$/s.exec(
+      line.slice(fence ? leading.length : prefix.length),
+    );
     if (fence) {
-      if (marker?.[1].startsWith(fence) && !marker[2].trim()) fence = undefined;
+      if (marker?.[1].startsWith(fence) && /^[ \t]*$/.test(marker[2])) {
+        fence = undefined;
+      }
       continue;
     }
     if (marker && !(marker[1][0] === "`" && marker[2].includes("`"))) {
       fence = marker[1];
+      if (bullet) margins.push(prefixWidth(prefix));
       continue;
     }
     if (!links) {
       if (header.test(line)) links = [];
+      else if (bullet) margins.push(prefixWidth(prefix));
       continue;
     }
     if (/^ {0,3}#{1,2}(?:[ \t]|$)/.test(line)) break;
+    if (bullet) margins.push(prefixWidth(prefix));
     const m = /^\s*[-*]\s*\[([^\]]+)\]\(([^)\s]+)\)/.exec(line);
     if (!m) continue;
     let pathname;
