@@ -20,6 +20,7 @@ import {
   runDrift,
   toolsToReview,
 } from "../scripts/sdk-drift.mjs";
+import { resolveArtifactTypes } from "../build/api/artifact-snapshot.js";
 import { writableArtifactType } from "../build/api/upsert-artifact.js";
 import * as liveRegistry from "../build/core/artifacts/registry.js";
 import { baselineEnv, jsonResponse, withFetch } from "./helpers.js";
@@ -536,10 +537,19 @@ test("SDK page changes suggest registered tools without promoting an API", () =>
   assert.deepEqual(css.types, ["sp_css_include"]);
   assert.equal(js.change, "missing");
   assert.deepEqual(js.tools, css.tools);
+  assert.ok(js.tools.includes("servicenow_explain_portal"));
+  assert.ok(!macro.tools.includes("servicenow_explain_portal"));
   assert.ok(js.tools.includes("servicenow_upsert_artifact"));
   assert.ok(!js.tools.includes("servicenow_search_code"));
   assert.equal(macro.change, "new");
   assert.deepEqual(macro.types, ["ui_macro"]);
+  for (const row of [js, css, macro]) {
+    assert.ok(row.tools.includes("servicenow_snapshot_instance"));
+    assert.ok(row.tools.includes("servicenow_compare_instances"));
+  }
+  assert.ok(macro.tools.includes("servicenow_check_code_health"));
+  assert.ok(!macro.tools.includes("servicenow_lint_script"));
+  assert.ok(!js.tools.includes("servicenow_check_code_health"));
   assert.ok(macro.tools.includes("servicenow_search_code"));
   assert.ok(macro.tools.includes("servicenow_where_used"));
   assert.ok(macro.tools.includes("servicenow_get_artifact"));
@@ -561,7 +571,50 @@ test("SDK page changes suggest registered tools without promoting an API", () =>
   assert.match(md, /## Tools to review/);
   assert.match(md, /JsInclude.*sp_js_include.*servicenow_get_artifact/);
   assert.match(md, /uimacro.*ui_macro.*servicenow_search_code/);
+  assert.match(md, /uimacro.*servicenow_check_code_health/);
+  assert.match(md, /JsInclude.*servicenow_compare_instances/);
+  assert.match(md, /CssInclude.*servicenow_snapshot_instance/);
+  assert.match(md, /JsInclude.*servicenow_explain_portal/);
+  assert.match(md, /CssInclude.*servicenow_explain_portal/);
+  assert.equal(md.match(/servicenow_explain_portal/g)?.length, 2);
   assert.match(md, /future.*no known registry mapping/);
+});
+
+test("SDK review follows inventory and lint coverage for registry types", () => {
+  const docs = { missingFromDocs: ["Example"], newInDocs: [] };
+  const snapshot = new Set(resolveArtifactTypes(["all"]));
+  for (const type of liveRegistry.ARTIFACT_TYPES) {
+    const [row] = toolsToReview(docs, [{ ...type, sdkApi: "Example" }]);
+    for (const tool of ["snapshot_instance", "compare_instances"]) {
+      assert.equal(
+        row.tools.includes(`servicenow_${tool}`),
+        snapshot.has(type.type),
+        type.type,
+      );
+    }
+  }
+  for (const [name, canLint, tableLogic, tableLint] of [
+    ["business_rule", true, true, true],
+    ["client_script", true, true, true],
+    ["ui_policy", true, true, true],
+    ["ui_action", true, true, false],
+    ["acl", true, true, false],
+    ["ui_page", true, false, false],
+    ["uib_client_script", true, false, false],
+    ["ui_macro", false, false, false],
+  ]) {
+    const type = liveRegistry.ARTIFACT_TYPES.find((t) => t.type === name);
+    assert.ok(type, name);
+    const [row] = toolsToReview(docs, [{ ...type, sdkApi: "Example" }]);
+    assert.ok(row.tools.includes("servicenow_check_code_health"), name);
+    assert.equal(row.tools.includes("servicenow_lint_script"), canLint, name);
+    assert.equal(
+      row.tools.includes("servicenow_describe_table_logic"),
+      tableLogic,
+      name,
+    );
+    assert.equal(row.tools.includes("servicenow_lint_table"), tableLint, name);
+  }
 });
 
 test("the review lists upsert only for types accepted by the write guard", () => {

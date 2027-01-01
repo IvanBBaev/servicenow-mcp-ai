@@ -303,13 +303,41 @@ const ARTIFACT_TOOLS = [
   "servicenow_get_artifact",
   "servicenow_explain_artifact",
   "servicenow_get_artifact_dependencies",
+  // P-20: both accept every registry type through resolveArtifactTypes.
+  "servicenow_snapshot_instance",
+  "servicenow_compare_instances",
 ];
 const SCRIPT_TOOLS = [
   "servicenow_list_scripts",
   "servicenow_get_script",
   "servicenow_search_code",
   "servicenow_where_used",
+  // The extended inventory counts opt-in types, including markup-only ones.
+  "servicenow_check_code_health",
 ];
+// tableLogic also reads UI actions and ACLs. lintTable scans only three groups.
+const TABLE_LINT_TYPES = new Set([
+  "business_rule",
+  "client_script",
+  "ui_policy",
+]);
+const TABLE_LOGIC_TYPES = new Set([...TABLE_LINT_TYPES, "ui_action", "acl"]);
+// Direct reads in explainPortal. A theme and a widget dependency may both
+// refer to the same include, but the review should name the consumer once.
+const PORTAL_TABLES = new Set([
+  "sp_portal",
+  "sp_theme",
+  "sp_header_footer",
+  "sp_instance_menu",
+  "sp_rectangle_menu_item",
+  "sp_page",
+  "sp_widget",
+  "sp_dependency",
+  "sp_js_include",
+  "sp_css_include",
+  "sp_angular_provider",
+  "sp_ng_template",
+]);
 
 /** Suggest tools to review without changing the registry or the drift verdict. */
 export function toolsToReview(docs, types, nextOnly = []) {
@@ -318,6 +346,7 @@ export function toolsToReview(docs, types, nextOnly = []) {
   function add(api, change, matches) {
     const tools = new Set(matches.length ? ARTIFACT_TOOLS : []);
     for (const type of matches) {
+      if (PORTAL_TABLES.has(type.table)) tools.add("servicenow_explain_portal");
       // The weekly job has no compiled API. Tests compare this rule with
       // writableArtifactType for every descriptor, including flow toggles.
       if (
@@ -328,6 +357,13 @@ export function toolsToReview(docs, types, nextOnly = []) {
       }
       if (type.scriptTools || type.scriptToolsOptIn) {
         for (const tool of SCRIPT_TOOLS) tools.add(tool);
+        if (type.scriptFields?.some((f) => !type.markupFields?.includes(f))) {
+          tools.add("servicenow_lint_script");
+        }
+        if (TABLE_LOGIC_TYPES.has(type.type)) {
+          tools.add("servicenow_describe_table_logic");
+        }
+        if (TABLE_LINT_TYPES.has(type.type)) tools.add("servicenow_lint_table");
       }
     }
     rows.push({
