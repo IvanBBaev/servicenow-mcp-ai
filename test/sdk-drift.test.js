@@ -118,6 +118,44 @@ test("parseLlmsApis reads only the API Reference section, drops helpers and sub-
   );
 });
 
+test("page aliases require a registry target and retain its spelling", () => {
+  const input = {
+    baseline: "4.12.2",
+    distTags: { latest: "4.12.2" },
+    guideCoverage: {},
+    llmsText: [
+      "## API Reference",
+      "- [Table-API](https://x.test/table-api)",
+      "- [playbook-api](https://x.test/playbook-api)",
+      "- [custom-action-api](https://x.test/custom-action-api)",
+    ].join("\n"),
+  };
+  const absent = computeDrift({ ...input, sdkApis: ["Table"] });
+  assert.deepEqual(absent.docs.matched, ["Table"]);
+  assert.deepEqual(absent.docs.newInDocs, [
+    { slug: "playbook", path: "/playbook-api" },
+    { slug: "custom-action", path: "/custom-action-api" },
+  ]);
+  assert.equal(absent.drift, true);
+  assert.match(renderMarkdown(absent), /3 API pages, 1 matched/);
+
+  const registered = computeDrift({
+    ...input,
+    sdkApis: ["Table", "playbookDefinition"],
+    nextApis: ["ACTION"],
+    types: [{ type: "action", sdkApi: "ACTION", verified: false }],
+  });
+  assert.deepEqual(registered.docs.matched, [
+    "ACTION",
+    "Table",
+    "playbookDefinition",
+  ]);
+  assert.deepEqual(registered.docs.newInDocs, []);
+  assert.deepEqual(registered.docs.missingFromDocs, []);
+  assert.equal(registered.nextOnly[0].inDocs, true);
+  assert.match(renderMarkdown(registered), /move it to SDK_APIS/);
+});
+
 test("the fixture's guides are all mapped in GUIDE_COVERAGE: no guide drift", () => {
   const guides = parseLlmsGuides(LLMS);
   assert.equal(guides.length, Object.keys(GUIDE_COVERAGE).length);

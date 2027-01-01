@@ -16,6 +16,7 @@ The git history is one commit per task.
 
 ### Fixed
 
+- SDK drift tracking counts a documentation alias only when its API exists in the stable or preview registry. Matches keep the registered API spelling (P-4).
 - The weekly SDK report compares preview tags by SemVer precedence. It now surfaces a newer preview on the same release line and ignores build metadata (P-4).
 - The weekly SDK report flags a missing Guides section even when API Reference still parses, keeping the API comparison and avoiding a false clean result (P-4).
 - The docs index and search keep headings in the right section when indented code contains a Markdown fence marker (S-14).

@@ -284,7 +284,9 @@ export function computeDrift({
     [...sdkApis, ...nextApis].map((name) => [name.toLowerCase(), name]),
   );
   for (const [slug, api] of Object.entries(SLUG_ALIASES)) {
-    known.set(slug, api);
+    // A page alias is not evidence that the SDK still contains its target.
+    const target = known.get(api.toLowerCase());
+    if (target) known.set(slug, target);
   }
   const parsed = parseLlmsApis(llmsText);
   let docs = null;
