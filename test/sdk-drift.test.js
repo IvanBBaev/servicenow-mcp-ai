@@ -18,9 +18,13 @@ import {
   parseLlmsGuides,
   renderMarkdown,
   runDrift,
+  toolsToReview,
 } from "../scripts/sdk-drift.mjs";
+import { writableArtifactType } from "../build/api/upsert-artifact.js";
 import * as liveRegistry from "../build/core/artifacts/registry.js";
-import { jsonResponse, withFetch } from "./helpers.js";
+import { baselineEnv, jsonResponse, withFetch } from "./helpers.js";
+
+baselineEnv();
 
 const here = import.meta.dirname;
 const LLMS = readFileSync(path.join(here, "fixtures", "sdk-llms.txt"), "utf8");
@@ -315,6 +319,127 @@ test("computeDrift flags a newer latest, a new major and new doc pages", () => {
   );
 });
 
+test("SDK page changes suggest registered tools without promoting an API", () => {
+  const report = computeDrift({
+    baseline: "4.13.6",
+    sdkApis: ["Table", "JsInclude", "CssInclude"],
+    types: liveRegistry.ARTIFACT_TYPES,
+    guideCoverage: {},
+    distTags: { latest: "4.15.0" },
+    llmsText: [
+      "## API Reference",
+      "- [table-api](https://sdk.test/api/table-api)",
+      "- [uimacro-api](https://sdk.test/api/uimacro-api)",
+      "- [uimacro-api](https://sdk.test/api/uimacro-api?embed=true)",
+      "- [future-api](https://sdk.test/api/future-api)",
+    ].join("\n"),
+  });
+  assert.equal(report.drift, true);
+  assert.deepEqual(report.docs.matched, ["Table"]);
+  assert.deepEqual(report.docs.missingFromDocs, ["JsInclude", "CssInclude"]);
+  const [js, css, macro, other] = report.toolReview;
+  assert.equal(report.toolReview.length, 4);
+  assert.deepEqual(js.types, ["sp_js_include"]);
+  assert.deepEqual(css.types, ["sp_css_include"]);
+  assert.equal(js.change, "missing");
+  assert.deepEqual(js.tools, css.tools);
+  assert.ok(js.tools.includes("servicenow_upsert_artifact"));
+  assert.ok(!js.tools.includes("servicenow_search_code"));
+  assert.equal(macro.change, "new");
+  assert.deepEqual(macro.types, ["ui_macro"]);
+  assert.ok(macro.tools.includes("servicenow_search_code"));
+  assert.ok(macro.tools.includes("servicenow_where_used"));
+  assert.ok(macro.tools.includes("servicenow_get_artifact"));
+  assert.deepEqual(other, {
+    api: "future",
+    change: "new",
+    types: [],
+    tools: [],
+  });
+  const manifest = JSON.parse(
+    readFileSync(path.join(here, "fixtures", "tools-manifest.json"), "utf8"),
+  );
+  const registered = new Set(manifest.tools.map((tool) => tool.name));
+  for (const { tools } of report.toolReview) {
+    assert.equal(new Set(tools).size, tools.length);
+    for (const tool of tools) assert.ok(registered.has(tool), tool);
+  }
+  const md = renderMarkdown(report);
+  assert.match(md, /## Tools to review/);
+  assert.match(md, /JsInclude.*sp_js_include.*servicenow_get_artifact/);
+  assert.match(md, /uimacro.*ui_macro.*servicenow_search_code/);
+  assert.match(md, /future.*no known registry mapping/);
+});
+
+test("the review lists upsert only for types accepted by the write guard", () => {
+  const docs = { missingFromDocs: ["Example"], newInDocs: [] };
+  for (const type of liveRegistry.ARTIFACT_TYPES) {
+    let allowed = true;
+    try {
+      writableArtifactType(type.type, { flowToggle: type.type === "flow" });
+    } catch (error) {
+      assert.equal(error.code, "NOT_WRITABLE_TYPE", type.type);
+      allowed = false;
+    }
+    const [row] = toolsToReview(docs, [{ ...type, sdkApi: "Example" }]);
+    assert.ok(row.tools.includes("servicenow_get_artifact"), type.type);
+    assert.equal(
+      row.tools.includes("servicenow_upsert_artifact"),
+      allowed,
+      type.type,
+    );
+  }
+});
+
+test("a documented preview collects tools for every matching descriptor once", () => {
+  const page = "- [draft-api](https://sdk.test/api/draft-api)";
+  const report = computeDrift({
+    baseline: "4.13.6",
+    sdkApis: [],
+    nextApis: ["Draft", "Hidden"],
+    types: [
+      { type: "zeta", sdkApi: "Draft", verified: false },
+      {
+        type: "alpha",
+        sdkApi: "Draft",
+        verified: false,
+        scriptToolsOptIn: true,
+        baseQuery: "active=true",
+      },
+    ],
+    guideCoverage: {},
+    distTags: { latest: "4.13.6" },
+    llmsText: ["## API Reference", page, page].join("\n"),
+  });
+  assert.equal(report.toolReview.length, 1);
+  const [row] = report.toolReview;
+  assert.equal(row.change, "preview");
+  assert.deepEqual(row.types, ["alpha", "zeta"]);
+  assert.ok(row.tools.includes("servicenow_upsert_artifact"));
+  assert.ok(row.tools.includes("servicenow_search_code"));
+  assert.ok(row.tools.includes("servicenow_where_used"));
+  assert.deepEqual(row.tools, [...new Set(row.tools)].sort());
+  assert.match(renderMarkdown(report), /Draft.*preview page.*alpha.*zeta/);
+});
+
+test("tool review avoids guesses for missing docs and version-only drift", () => {
+  for (const llmsText of [
+    "no sections",
+    "## API Reference\n- [table-api](https://sdk.test/api/table-api)",
+  ]) {
+    const report = computeDrift({
+      baseline: "4.13.6",
+      sdkApis: ["Table"],
+      guideCoverage: {},
+      distTags: { latest: "4.15.0" },
+      llmsText,
+    });
+    assert.equal(report.drift, true);
+    assert.deepEqual(report.toolReview, []);
+    assert.doesNotMatch(renderMarkdown(report), /## Tools to review/);
+  }
+});
+
 test("computeDrift reports a missing latest, an unparsable index and next-only rule breaches", () => {
   const report = computeDrift({
     baseline: "4.12.2",
@@ -408,6 +533,7 @@ test("main writes Markdown or JSON, to stdout or --out, and sets GITHUB_OUTPUT",
     });
     const json = JSON.parse(readFileSync(out, "utf8"));
     assert.equal(json.versions.next.version, "4.13.0");
+    assert.deepEqual(json.toolReview, report.toolReview);
     assert.equal(readFileSync(ghOut, "utf8"), "drift=true\n");
   } finally {
     rmSync(dir, { recursive: true, force: true });

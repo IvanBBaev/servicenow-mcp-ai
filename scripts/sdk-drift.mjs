@@ -235,6 +235,72 @@ function parseSection(text, heading) {
   return links;
 }
 
+// A docs page may cover a table we already read through a descriptor with
+// sdkApi "none". Keep these links separate from SLUG_ALIASES so the new API
+// still triggers drift until the SDK baseline is deliberately updated.
+const REVIEW_TABLES = new Map([["uimacro", "sys_ui_macro"]]);
+const ARTIFACT_TOOLS = [
+  "servicenow_list_artifacts",
+  "servicenow_get_artifact",
+  "servicenow_explain_artifact",
+  "servicenow_get_artifact_dependencies",
+];
+const SCRIPT_TOOLS = [
+  "servicenow_list_scripts",
+  "servicenow_get_script",
+  "servicenow_search_code",
+  "servicenow_where_used",
+];
+
+/** Suggest tools to review without changing the registry or the drift verdict. */
+export function toolsToReview(docs, types, nextOnly = []) {
+  if (!docs) return [];
+  const rows = [];
+  function add(api, change, matches) {
+    const tools = new Set(matches.length ? ARTIFACT_TOOLS : []);
+    for (const type of matches) {
+      // The weekly job has no compiled API. Tests compare this rule with
+      // writableArtifactType for every descriptor, including flow toggles.
+      if (
+        type.type === "flow" ||
+        (!type.baseQuery && type.group !== "flow" && type.group !== "workflow")
+      ) {
+        tools.add("servicenow_upsert_artifact");
+      }
+      if (type.scriptTools || type.scriptToolsOptIn) {
+        for (const tool of SCRIPT_TOOLS) tools.add(tool);
+      }
+    }
+    rows.push({
+      api,
+      change,
+      types: [...new Set(matches.map((t) => t.type))].sort(),
+      tools: [...tools].sort(),
+    });
+  }
+  for (const api of docs.missingFromDocs) {
+    add(
+      api,
+      "missing",
+      types.filter((t) => t.sdkApi === api),
+    );
+  }
+  for (const slug of new Set(docs.newInDocs.map((entry) => entry.slug))) {
+    const table = REVIEW_TABLES.get(slug);
+    add(slug, "new", table ? types.filter((t) => t.table === table) : []);
+  }
+  // Preview APIs already match the registry, so they never enter newInDocs.
+  for (const { api, inDocs } of nextOnly) {
+    if (!inDocs) continue;
+    add(
+      api,
+      "preview",
+      types.filter((t) => t.sdkApi === api),
+    );
+  }
+  return rows;
+}
+
 /**
  * The drift report. Inputs: `baseline` (SDK_BASELINE), `sdkApis` (baseline
  * API names), `nextApis` (next-only API names), `types` (registry
@@ -366,6 +432,7 @@ export function computeDrift({
     versions,
     docs,
     guides,
+    toolReview: toolsToReview(docs, types, nextOnly),
     nextOnly,
     findings,
     drift: findings.length > 0,
@@ -420,6 +487,26 @@ export function renderMarkdown(report, now = new Date()) {
   out.push("", "## Findings", "");
   if (report.findings.length === 0) out.push("No drift.");
   for (const f of report.findings) out.push(`- ${f}`);
+  if (report.toolReview?.length) {
+    out.push(
+      "",
+      "## Tools to review",
+      "",
+      "Check these tools against the changed API pages before updating the registry.",
+      "",
+    );
+    const code = (item) => `\`${item}\``;
+    for (const row of report.toolReview) {
+      const label = `\`${row.api}\` (${row.change} page)`;
+      if (!row.types.length) {
+        out.push(`- ${label} has no known registry mapping.`);
+        continue;
+      }
+      out.push(
+        `- ${label} covers ${row.types.map(code).join(", ")}. Review ${row.tools.map(code).join(", ")}.`,
+      );
+    }
+  }
   out.push("", "## Known next-only APIs", "");
   if (report.nextOnly.length === 0) out.push("None.");
   for (const n of report.nextOnly) {
