@@ -168,6 +168,38 @@ test("a whitespace-only document path is rejected as a 400 (QA-15)", async () =>
   }
 });
 
+test("indented code cannot open or close a Markdown fence", async () => {
+  const file = "indented-code.md";
+  await docsWrite(
+    file,
+    [
+      "    ```example",
+      "",
+      "# Guide",
+      "",
+      "\t~~~example",
+      "",
+      "## Start",
+      "   ~~~text",
+      "    ~~~",
+      "# First indent-hit",
+      "\t~~~",
+      "# Second indent-hit",
+      "   ~~~",
+      "## End",
+      "Last indent-hit",
+    ].join("\n"),
+  );
+  const entry = (await docsManifest()).find((e) => e.path === file);
+  assert.equal(entry.title, "Guide");
+  assert.deepEqual(entry.headings, ["Guide", "Start", "End"]);
+  const { matches } = await docsSearch("indent-hit");
+  assert.deepEqual(
+    matches.filter((m) => m.path === file).map((m) => m.heading),
+    ["Start", "Start", "End"],
+  );
+});
+
 test("concurrent docsWrite calls all land in index.md (DEV-3)", async () => {
   // Without serialized regeneration, an interleaved walk() drops some of these
   // entries; serialization guarantees the last rebuild sees every file.

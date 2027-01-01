@@ -477,7 +477,7 @@ items:
     phase: null
     done: "2026-09-23"
     gates: []
-    notes: "**Done 2026-09-23.** `sn_*` frontmatter + source hash, manual blocks, `DOC_GENERATED`, `index.json` manifest, docs tool filters, `src/api/mermaid.ts`, ER `columns`/`depth`, table-flow `operation`; defaults byte-identical. Inspect complete JSON companions by byte size so Unicode content retains its metadata after minification. Match Markdown fence type and length in index headings and search context. Encode Markdown index destinations per path segment and preserve literal file names in the manifest. Preserve literal trailing hashes and recognize indented Markdown headings in the index and search. Preserve complete Unicode characters at the document byte limit. Keep long-line search hits visible within a Unicode-safe snippet. Preserve mixed-case JSON extensions in companion links."
+    notes: "**Done 2026-09-23.** `sn_*` frontmatter + source hash, manual blocks, `DOC_GENERATED`, `index.json` manifest, docs tool filters, `src/api/mermaid.ts`, ER `columns`/`depth`, table-flow `operation`; defaults byte-identical. Inspect complete JSON companions by byte size so Unicode content retains its metadata after minification. Match Markdown fence type, length and indentation in index headings and search context. Encode Markdown index destinations per path segment and preserve literal file names in the manifest. Preserve literal trailing hashes and recognize indented Markdown headings in the index and search. Preserve complete Unicode characters at the document byte limit. Keep long-line search hits visible within a Unicode-safe snippet. Preserve mixed-case JSON extensions in companion links."
   - id: "S-15"
     title: "document generators"
     pillar: "S"

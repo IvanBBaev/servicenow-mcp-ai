@@ -39,7 +39,8 @@ export const LIST_HEAD_BYTES = 8192;
 
 /** A closing fence must match the opener's character and be at least as long. */
 function nextFence(line: string, open?: string): string | undefined {
-  const token = /^\s*(`{3,}|~{3,})/.exec(line);
+  // Four spaces or a tab indicate indented code, not a fence delimiter.
+  const token = /^ {0,3}(`{3,}|~{3,})/.exec(line);
   if (!token) return open;
   const marker = token[1]!;
   const rest = line.slice(token[0].length);
