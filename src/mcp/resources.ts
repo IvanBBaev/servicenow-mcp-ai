@@ -3,6 +3,7 @@ import path from "node:path";
 import { policyResourcePayload } from "./policy-view.js";
 import { fileResourceUri } from "./file-link.js";
 import { TOOL_EXAMPLES } from "./tool-examples.js";
+import { TABLE_NAME_RE } from "./define.js";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 import { buildStatusPayload, profilesPayload } from "./status.js";
@@ -177,6 +178,11 @@ function byPrefix(values: Iterable<string>, prefix = ""): string[] {
   return [...out];
 }
 
+/** A dictionary label or malformed reference cannot fill a table URI segment. */
+function cachedSchemaTables(profile?: string): string[] {
+  return cachedTableNames(profile).filter((name) => TABLE_NAME_RE.test(name));
+}
+
 /**
  * Only an omitted profile selects the active cache. While a profile name is
  * incomplete or unknown, suggest just the instance-independent seed tables.
@@ -186,7 +192,7 @@ export function completeTable(value: string, profile?: string): string[] {
   if (p !== undefined && !listProfiles().includes(p)) {
     return byPrefix(SEED_TABLES, value);
   }
-  return byPrefix([...cachedTableNames(p), ...SEED_TABLES], value);
+  return byPrefix([...cachedSchemaTables(p), ...SEED_TABLES], value);
 }
 
 /** Prompt aliases share the configured profiles' deduplication and cap. */
@@ -676,7 +682,7 @@ export function registerSchemaResources(server: McpServer): void {
       // N-80: a cut list ends with an entry naming how many were left out.
       list: () => ({
         resources: capped<ListedResource>(
-          [...new Set([...cachedTableNames(), ...SEED_TABLES])].map(
+          [...new Set([...cachedSchemaTables(), ...SEED_TABLES])].map(
             (table) => ({
               uri: `servicenow://schema/${table}`,
               name: table,
@@ -734,7 +740,7 @@ export function registerInstanceResources(server: McpServer): void {
       list: () => {
         const resources: ListedResource[] = [];
         for (const profile of listProfiles()) {
-          for (const table of cachedTableNames(profile)) {
+          for (const table of cachedSchemaTables(profile)) {
             resources.push({
               uri: profileSchemaUri(profile, table),
               name: `${profile}: ${table}`,

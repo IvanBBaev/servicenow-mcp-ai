@@ -177,6 +177,73 @@ test("profile-schema completes profiles and per-profile tables", async () => {
   });
 });
 
+test("malformed references do not crowd valid tables out of schema lists or completions", async () => {
+  const valid = "u_" + "z".repeat(78);
+  const references = [
+    ...Array.from({ length: LIST_CAP }, (_, i) => `u_ label ${i}`),
+    "u_part/name",
+    "u_query?name",
+    "u_note#section",
+    valid + "z",
+    valid,
+  ];
+  const dictionary = (url) => {
+    const u = new URL(url);
+    if (!u.pathname.includes("/table/sys_dictionary")) return schemaFetch(url);
+    if (Number(u.searchParams.get("sysparm_offset"))) {
+      return jsonResponse(200, { result: [] });
+    }
+    return jsonResponse(200, {
+      result: references.map((reference, i) => ({
+        element: `link_${i}`,
+        internal_type: "reference",
+        reference,
+      })),
+    });
+  };
+  await withEnv(ENV, async () => {
+    const { client, close } = await startServer();
+    try {
+      await withFetch(dictionary, async (calls) => {
+        await client.readResource({ uri: "servicenow://schema/u_local" });
+        await client.readResource({
+          uri: "servicenow://profiles/prod/schema/u_remote",
+        });
+        const reads = calls.length;
+        const active = "servicenow://schema/{table}";
+        assert.deepEqual(await complete(client, active, "table", "u_"), [
+          "u_local",
+          valid,
+        ]);
+        for (const uri of [
+          "servicenow://profiles/{profile}/schema/{table}",
+          "servicenow://{profile}/schema/{table}",
+        ]) {
+          assert.deepEqual(
+            await complete(client, uri, "table", "u_", { profile: "prod" }),
+            ["u_remote", valid],
+          );
+        }
+        const { resources } = await client.listResources();
+        const uris = resources.map((r) => r.uri);
+        for (const [prefix, table] of [
+          ["servicenow://schema/", "u_local"],
+          ["servicenow://profiles/default/schema/", "u_local"],
+          ["servicenow://profiles/prod/schema/", "u_remote"],
+        ]) {
+          assert.deepEqual(
+            uris.filter((uri) => uri.startsWith(prefix + "u_")),
+            [prefix + table, prefix + valid],
+          );
+        }
+        assert.equal(calls.length, reads);
+      });
+    } finally {
+      await close();
+    }
+  });
+});
+
 test("unknown profile completions use seeds without reading the active cache", async () => {
   await withEnv(ENV, async () => {
     const { client, close } = await startServer();
