@@ -235,6 +235,81 @@ test("an SDK index can nest real pages under list groups", () => {
   ]);
 });
 
+test("SDK API and guide indexes count an embedded page once per section", () => {
+  const page = "https://x.test/shared";
+  const report = computeDrift({
+    baseline: "4.13.6",
+    distTags: { latest: "4.13.6" },
+    sdkApis: [],
+    guideCoverage: {},
+    llmsText: [
+      "## API Reference",
+      `- [Widget-API](${page}?embed=true)`,
+      `- [widget](${page})`,
+      `- [Widget](${page})`,
+      "## Guides",
+      `- [Widget](${page})`,
+      `- [widget](${page}?embed=true)`,
+      "- [Widget](https://x.test/other)",
+    ].join("\n"),
+  });
+  assert.equal(report.docs.listed, 1);
+  assert.deepEqual(report.docs.newInDocs, [
+    { slug: "widget", path: "/shared" },
+  ]);
+  assert.equal(report.guides.listed, 2);
+  assert.deepEqual(report.guides.newGuides, [
+    { slug: "widget", path: "/shared" },
+    { slug: "widget", path: "/other" },
+  ]);
+  assert.equal(report.findings.length, 3);
+  const md = renderMarkdown(report);
+  assert.equal(md.match(/New API page in the docs/g).length, 1);
+  assert.equal(md.match(/New guide in the docs/g).length, 2);
+});
+
+test("SDK totals count distinct pages matching the same registry API", () => {
+  const report = computeDrift({
+    baseline: "4.13.6",
+    distTags: { latest: "4.13.6" },
+    sdkApis: ["Table"],
+    guideCoverage: {},
+    llmsText: [
+      "## API Reference",
+      "- [Table-API](https://x.test/api/table)",
+      "- [Table](https://x.test/api/table?embed=true)",
+      "- [Table](https://x.test/api/other-table)",
+      "- [Widget](https://x.test/api/widget)",
+    ].join("\n"),
+  });
+  assert.equal(report.docs.listed, 3);
+  assert.deepEqual(report.docs.matched, ["Table"]);
+  assert.deepEqual(report.docs.newInDocs, [
+    { slug: "widget", path: "/api/widget" },
+  ]);
+  assert.equal(report.findings.length, 1);
+  assert.match(renderMarkdown(report), /Docs index: 3 API pages, 2 matched/);
+});
+
+test("SDK page identity preserves query variants, origins, fragments and labels", () => {
+  const text = [
+    "## Guides",
+    "- [Widget](https://x.test/doc?version=a&embed=true&lang=en)",
+    "- [Widget](https://x.test/doc?version=a&lang=en)",
+    "- [Widget](https://x.test/doc?version=b&lang=en)",
+    "- [Widget](https://x.test/doc?version=a&version=b&lang=en)",
+    "- [Widget](https://x.test/doc?version=b&version=a&lang=en)",
+    "- [Widget](https://x.test/doc?version=a&lang=en&embed=false)",
+    "- [Widget](https://x.test/doc?version=a&lang=en#details)",
+    "- [Widget](https://y.test/doc?version=a&lang=en)",
+    "- [Other](https://x.test/doc?version=a&lang=en)",
+  ].join("\n");
+  const pages = parseLlmsGuides(text);
+  assert.equal(pages.length, 8);
+  assert.ok(pages.every((entry) => entry.path === "/doc"));
+  assert.equal(pages.at(-1).slug, "other");
+});
+
 test("page aliases require a registry target and retain its spelling", () => {
   const input = {
     baseline: "4.12.2",
@@ -449,6 +524,11 @@ test("SDK page changes suggest registered tools without promoting an API", () =>
   });
   assert.equal(report.drift, true);
   assert.deepEqual(report.docs.matched, ["Table"]);
+  assert.equal(report.docs.listed, 3);
+  assert.deepEqual(
+    report.docs.newInDocs.map((page) => page.slug),
+    ["uimacro", "future"],
+  );
   assert.deepEqual(report.docs.missingFromDocs, ["JsInclude", "CssInclude"]);
   const [js, css, macro, other] = report.toolReview;
   assert.equal(report.toolReview.length, 4);

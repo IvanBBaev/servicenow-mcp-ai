@@ -193,16 +193,13 @@ export function compareVersions(a, b) {
  * format changed — itself drift).
  */
 export function parseLlmsApis(text) {
-  const links = parseSection(text, "API Reference");
+  const links = parseSection(text, "API Reference", (slug) =>
+    slug.replace(/-api$/, ""),
+  );
   if (links === null) return null;
-  const apis = [];
-  for (const { slug: name, path } of links) {
-    if (SUB_API_PATH.test(path)) continue;
-    const slug = name.replace(/-api$/, "");
-    if (HELPER_SLUGS.has(slug)) continue;
-    apis.push({ slug, path });
-  }
-  return apis;
+  return links.filter(
+    ({ slug, path }) => !SUB_API_PATH.test(path) && !HELPER_SLUGS.has(slug),
+  );
 }
 
 /**
@@ -221,7 +218,7 @@ function prefixWidth(prefix) {
 }
 
 /** The `- [name](url)` links of one `## <heading>` section, lower-cased. */
-function parseSection(text, heading) {
+function parseSection(text, heading, normalize = (slug) => slug) {
   const header = new RegExp(
     `^ {0,3}##[ \\t]+${heading}([ \\t]+#+)?[ \\t]*$`,
     "i",
@@ -229,6 +226,7 @@ function parseSection(text, heading) {
   let links = null;
   let fence;
   const margins = [0];
+  const pages = new Set();
   for (const line of String(text).split(/\r?\n/)) {
     // The standalone weekly job has no compiled Markdown inspector. Match
     // its fence rules so example indexes cannot add or hide SDK pages.
@@ -267,13 +265,31 @@ function parseSection(text, heading) {
     if (bullet) margins.push(prefixWidth(prefix));
     const m = /^\s*[-*]\s*\[([^\]]+)\]\(([^)\s]+)\)/.exec(line);
     if (!m) continue;
-    let pathname;
+    let url;
     try {
-      pathname = new URL(m[2]).pathname;
+      url = new URL(m[2]);
     } catch {
       continue;
     }
-    links.push({ slug: m[1].trim().toLowerCase(), path: pathname });
+    // The SDK also lists embedded views of the same page. Other query
+    // fields (including repeated values and order) can select different
+    // pages. Keep them in the identity only, out of the published report.
+    const slug = normalize(m[1].trim().toLowerCase());
+    const query = url.search
+      .slice(1)
+      .split("&")
+      .filter((pair) => pair !== "embed=true")
+      .join("&");
+    const key = JSON.stringify([
+      slug,
+      url.origin,
+      url.pathname,
+      query,
+      url.hash,
+    ]);
+    if (pages.has(key)) continue;
+    pages.add(key);
+    links.push({ slug, path: url.pathname });
   }
   return links;
 }
@@ -565,9 +581,11 @@ export function renderMarkdown(report, now = new Date()) {
     );
   }
   if (report.docs) {
+    // Several distinct pages can document the same registry API.
+    const matched = report.docs.listed - report.docs.newInDocs.length;
     out.push(
       "",
-      `Docs index: ${report.docs.listed} API pages, ${report.docs.matched.length} matched to registry APIs.`,
+      `Docs index: ${report.docs.listed} API pages, ${matched} matched to registry APIs.`,
     );
   }
   if (report.guides) {

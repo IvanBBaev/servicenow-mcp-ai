@@ -17,6 +17,7 @@ The git history is one commit per task.
 
 ### Fixed
 
+- The weekly SDK report counts repeated links and embedded views of a page once per section. Distinct pages matching the same API each count toward the total. Other query parameters still distinguish pages (P-4).
 - The weekly SDK report skips indented Markdown examples while retaining nested API and guide links. A sample link can no longer hide a missing page (P-4).
 - The docs and exports resources return `INVALID_INPUT` for malformed percent escapes, invalid UTF-8 and encoded NULs in file paths (M-2).
 - The docs and exports resources flag file previews cut by the read limit and report the full file size in bytes (N-65).
