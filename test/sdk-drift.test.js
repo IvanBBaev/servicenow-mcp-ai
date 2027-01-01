@@ -122,6 +122,37 @@ test("parseLlmsApis reads only the API Reference section, drops helpers and sub-
   );
 });
 
+test("SDK pages ignore fenced examples and respect section boundaries", () => {
+  const example = "- [Example](https://x.test/example)";
+  const text = [
+    "````markdown",
+    "## API Reference",
+    "```",
+    example,
+    "````",
+    "  ## API Reference ##",
+    "~~~",
+    "## Guides",
+    example,
+    "    ~~~",
+    example,
+    "~~~~",
+    "### Core",
+    "- [Table-API](https://x.test/api/table)",
+    " ## Guides",
+    "- [Table-Guide](https://x.test/guides/table)",
+    "# Appendix",
+    example,
+  ].join("\r\n");
+  assert.deepEqual(parseLlmsApis(text), [
+    { slug: "table", path: "/api/table" },
+  ]);
+  assert.deepEqual(parseLlmsGuides(text), [
+    { slug: "table-guide", path: "/guides/table" },
+  ]);
+  assert.equal(parseLlmsGuides("~~~\n## Guides\n" + example), null);
+});
+
 test("page aliases require a registry target and retain its spelling", () => {
   const input = {
     baseline: "4.12.2",

@@ -215,13 +215,29 @@ export function parseLlmsGuides(text) {
 
 /** The `- [name](url)` links of one `## <heading>` section, lower-cased. */
 function parseSection(text, heading) {
-  const lines = String(text).split(/\r?\n/);
-  const header = new RegExp(`^##\\s+${heading}\\s*$`, "i");
-  const start = lines.findIndex((l) => header.test(l));
-  if (start === -1) return null;
-  const links = [];
-  for (const line of lines.slice(start + 1)) {
-    if (/^##\s/.test(line)) break;
+  const header = new RegExp(
+    `^ {0,3}##[ \\t]+${heading}([ \\t]+#+)?[ \\t]*$`,
+    "i",
+  );
+  let links = null;
+  let fence;
+  for (const line of String(text).split(/\r?\n/)) {
+    // The standalone weekly job has no compiled Markdown inspector. Match
+    // its fence rules so example indexes cannot add or hide SDK pages.
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (fence) {
+      if (marker?.[1].startsWith(fence) && !marker[2].trim()) fence = undefined;
+      continue;
+    }
+    if (marker && !(marker[1][0] === "`" && marker[2].includes("`"))) {
+      fence = marker[1];
+      continue;
+    }
+    if (!links) {
+      if (header.test(line)) links = [];
+      continue;
+    }
+    if (/^ {0,3}#{1,2}(?:[ \t]|$)/.test(line)) break;
     const m = /^\s*[-*]\s*\[([^\]]+)\]\(([^)\s]+)\)/.exec(line);
     if (!m) continue;
     let pathname;
