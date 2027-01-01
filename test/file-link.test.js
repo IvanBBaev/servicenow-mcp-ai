@@ -153,6 +153,43 @@ test("N-65: the docs resource reads a linked export", async () => {
   }
 });
 
+test("N-65: docs and exports flag truncated previews outside the file content", async () => {
+  writeFileSync(path.join(DOCS_DIR, "partial.csv"), "abcdéZ");
+  writeFileSync(path.join(DOCS_DIR, "complete.csv"), "abcé");
+  await withEnv({ SN_DOCS_MAX_FILE_BYTES: "5" }, async () => {
+    const server = new McpServer({ name: "n65-files", version: "0.0.0" });
+    registerDocsResources(server);
+    registerExportsResource(server);
+    const client = new Client({ name: "n65-client", version: "0.0.0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(b), client.connect(a)]);
+    try {
+      for (const scheme of ["docs", "exports"]) {
+        const uri = `servicenow://${scheme}/partial.csv`;
+        const partial = await client.readResource({ uri });
+        const { text, mimeType } = partial.contents[0];
+        assert.equal(mimeType, "text/csv");
+        assert.equal(partial.contents[0].uri, uri);
+        assert.match(
+          text,
+          /^File preview truncated\. The full file is 7 bytes\.\n/,
+        );
+        assert.ok(
+          text.endsWith("<untrusted-content>\nabcd\n</untrusted-content>"),
+        );
+        const complete = await client.readResource({
+          uri: `servicenow://${scheme}/complete.csv`,
+        });
+        assert.doesNotMatch(complete.contents[0].text, /truncated/);
+        assert.ok(complete.contents[0].text.includes("\nabcé\n"));
+      }
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});
+
 test("N-65: the exports resource reads a delivery and refuses a document", async () => {
   mkdirSync(path.join(DOCS_DIR, "default", "diagrams"), { recursive: true });
   writeFileSync(

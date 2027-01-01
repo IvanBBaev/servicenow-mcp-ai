@@ -17,6 +17,7 @@ The git history is one commit per task.
 
 ### Fixed
 
+- The docs and exports resources flag file previews cut by the read limit and report the full file size in bytes (N-65).
 - Schema listings and table completions skip invalid cached names before counting entries. A malformed reference can no longer displace a valid table on the active or a named profile (M-4).
 - The weekly SDK report ignores headings and links inside fenced Markdown examples and stops at the next section or parent heading (P-4).
 - SDK drift tracking counts a documentation alias only when its API exists in the stable or preview registry. Matches keep the registered API spelling (P-4).

@@ -1019,6 +1019,19 @@ export async function completeDocPath(value: string): Promise<string[]> {
   }
 }
 
+/** Keep server-supplied truncation notices outside the untrusted file text. */
+async function readFileResource(uri: URL, file: string, source: string) {
+  const { content, mimeType, truncated, bytes } = await docsRead(file, {
+    deliveries: true,
+  });
+  const block = untrusted(`${source} (${file})`, content);
+  const text =
+    truncated && bytes !== undefined
+      ? `File preview truncated. The full file is ${bytes} bytes.\n${block}`
+      : block;
+  return { contents: [{ uri: uri.href, mimeType, text }] };
+}
+
 /** Local Markdown documentation (docs package). */
 export function registerDocsResources(server: McpServer): void {
   server.registerResource(
@@ -1044,19 +1057,7 @@ export function registerDocsResources(server: McpServer): void {
         if (!docPath) throw badUri("No document path specified in the URI.");
         docPath = decodeURIComponent(docPath);
         // N-65: the files a file delivery links (resource_link) read here too.
-        const { content, mimeType } = await docsRead(docPath, {
-          deliveries: true,
-        });
-        return {
-          contents: [
-            {
-              uri: uri.href,
-              mimeType,
-              // SEC-21: the store is filled from instance data by the model.
-              text: untrusted(`the docs store (${docPath})`, content),
-            },
-          ],
-        };
+        return await readFileResource(uri, docPath, "the docs store");
       } catch (error) {
         throw resourceError("docs", error, { path: docPath }, uri);
       }
@@ -1091,19 +1092,7 @@ export function registerExportsResource(server: McpServer): void {
             `Not a file delivery: ${filePath} (expected ${Object.keys(DELIVERY_MIME).join(", ")}).`,
           );
         }
-        const { content, mimeType } = await docsRead(filePath, {
-          deliveries: true,
-        });
-        return {
-          contents: [
-            {
-              uri: uri.href,
-              mimeType,
-              // SEC-21: a delivery holds instance data.
-              text: untrusted(`a file delivery (${filePath})`, content),
-            },
-          ],
-        };
+        return await readFileResource(uri, filePath, "a file delivery");
       } catch (error) {
         throw resourceError("exports", error, { path: filePath }, uri);
       }
