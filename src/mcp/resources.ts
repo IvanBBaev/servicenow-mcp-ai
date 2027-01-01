@@ -1019,6 +1019,20 @@ export async function completeDocPath(value: string): Promise<string[]> {
   }
 }
 
+/** M-2: malformed file names are caller errors, including encoded NULs. */
+function decodeFilePath(raw: string): string {
+  let file: string;
+  try {
+    file = decodeURIComponent(raw);
+  } catch {
+    throw badUri("The file path must use valid UTF-8 percent encoding.");
+  }
+  if (file.includes("\0")) {
+    throw badUri("The file path must not contain a NUL character.");
+  }
+  return file;
+}
+
 /** Keep server-supplied truncation notices outside the untrusted file text. */
 async function readFileResource(uri: URL, file: string, source: string) {
   const { content, mimeType, truncated, bytes } = await docsRead(file, {
@@ -1055,7 +1069,7 @@ export function registerDocsResources(server: McpServer): void {
       let docPath = Array.isArray(raw) ? raw.join("/") : raw;
       try {
         if (!docPath) throw badUri("No document path specified in the URI.");
-        docPath = decodeURIComponent(docPath);
+        docPath = decodeFilePath(docPath);
         // N-65: the files a file delivery links (resource_link) read here too.
         return await readFileResource(uri, docPath, "the docs store");
       } catch (error) {
@@ -1085,7 +1099,7 @@ export function registerExportsResource(server: McpServer): void {
       let filePath = Array.isArray(raw) ? raw.join("/") : raw;
       try {
         if (!filePath) throw badUri("No file path specified in the URI.");
-        filePath = decodeURIComponent(filePath);
+        filePath = decodeFilePath(filePath);
         const ext = path.posix.extname(filePath).toLowerCase();
         if (!Object.hasOwn(DELIVERY_MIME, ext)) {
           throw badUri(

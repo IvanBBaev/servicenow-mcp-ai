@@ -228,3 +228,34 @@ test("N-65: the exports resource reads a delivery and refuses a document", async
     await server.close();
   }
 });
+
+test("M-2: malformed file URIs return InvalidParams", async () => {
+  writeFileSync(path.join(DOCS_DIR, "literal%20.csv"), "literal percent");
+  const server = new McpServer({ name: "files", version: "0.0.0" });
+  registerDocsResources(server);
+  registerExportsResource(server);
+  const client = new Client({ name: "reader", version: "0.0.0" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(b), client.connect(a)]);
+  try {
+    for (const scheme of ["docs", "exports"]) {
+      for (const invalid of ["%", "%2G", "%C3", "%00"]) {
+        const uri = `servicenow://${scheme}/bad${invalid}.csv`;
+        await assert.rejects(client.readResource({ uri }), {
+          code: -32602,
+          data: { code: "INVALID_INPUT", source: "server" },
+        });
+      }
+      const link = fileLinkOf(delivery("literal%20.csv"), scheme);
+      const read = await client.readResource({ uri: link.uri });
+      assert.equal(
+        read.contents[0].uri,
+        `servicenow://${scheme}/literal%2520.csv`,
+      );
+      assert.match(read.contents[0].text, /literal percent/);
+    }
+  } finally {
+    await client.close();
+    await server.close();
+  }
+});

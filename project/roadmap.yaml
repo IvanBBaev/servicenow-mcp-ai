@@ -108,7 +108,7 @@ items:
     phase: null
     done: "2026-10-02"
     gates: []
-    notes: "**Done 2026-10-02.** Flat payload + code table (B3); ship with M-7."
+    notes: "**Done 2026-10-02.** Flat payload + code table (B3); ship with M-7. The docs and exports resources report malformed percent escapes, invalid UTF-8 and encoded NULs as InvalidParams with `INVALID_INPUT`."
   - id: "M-7"
     title: "tool naming convention v3"
     pillar: "M"
