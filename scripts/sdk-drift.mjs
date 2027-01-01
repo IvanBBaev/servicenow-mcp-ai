@@ -154,11 +154,14 @@ export const GUIDE_COVERAGE = {
   "wfa-trigger-guide": ["FLW-4"],
 };
 
-/** Numeric x.y.z comparison; a pre-release sorts before its release. */
+/** Compare SDK tags by SemVer precedence, ignoring build metadata. */
 export function compareVersions(a, b) {
   const parse = (v) => {
-    const [core, pre] = String(v).split("-", 2);
-    return { nums: core.split(".").map((n) => Number(n) || 0), pre };
+    const [core, ...suffix] = String(v).split("+", 1)[0].split("-");
+    return {
+      nums: core.split(".").map((n) => Number(n) || 0),
+      pre: suffix.length ? suffix.join("-").split(".") : [],
+    };
   };
   const x = parse(a);
   const y = parse(b);
@@ -166,9 +169,22 @@ export function compareVersions(a, b) {
     const d = (x.nums[i] ?? 0) - (y.nums[i] ?? 0);
     if (d !== 0) return Math.sign(d);
   }
-  if (x.pre && !y.pre) return -1;
-  if (!x.pre && y.pre) return 1;
-  return 0;
+  if (!x.pre.length || !y.pre.length) {
+    return Math.sign(y.pre.length - x.pre.length);
+  }
+  for (let i = 0; i < Math.min(x.pre.length, y.pre.length); i++) {
+    const left = x.pre[i];
+    const right = y.pre[i];
+    if (left === right) continue;
+    const numeric = /^\d+$/.test(left);
+    if (numeric !== /^\d+$/.test(right)) return numeric ? -1 : 1;
+    // Decimal identifiers have no leading zeroes and can exceed safe integers.
+    if (numeric && left.length !== right.length) {
+      return Math.sign(left.length - right.length);
+    }
+    return left < right ? -1 : 1;
+  }
+  return Math.sign(x.pre.length - y.pre.length);
 }
 
 /**

@@ -220,6 +220,30 @@ test("compareVersions orders numerically and puts pre-releases first", () => {
   assert.equal(compareVersions("5", "4.99.99"), 1);
 });
 
+test("the next track reports only previews ahead of latest", () => {
+  for (const [latest, next, ahead] of [
+    ["4.13.0-beta.2", "4.13.0-beta.10", true],
+    ["4.13.0-beta.10", "4.13.0-beta.2", false],
+    ["4.13.0-beta.2", "4.13.0-beta.2+ci.7", false],
+    ["4.13.0-beta", "4.13.0-beta.1", true],
+    ["4.13.0-beta.1", "4.13.0-beta", false],
+    ["4.13.0-beta.9", "4.13.0-beta.rc", true],
+    ["4.13.0-rc-a", "4.13.0-rc-b", true],
+    ["4.13.0+build-1", "4.13.0-rc.3", false],
+  ]) {
+    const report = computeDrift(base({ distTags: { latest, next } }));
+    const note = `npm next is ${next} `;
+    const announced = report.findings.some((f) => f.startsWith(note));
+    assert.equal(announced, ahead);
+    assert.equal(renderMarkdown(report).includes(note), ahead);
+  }
+  assert.equal(compareVersions("4.13.6+build-2", "4.13.6"), 0);
+  assert.equal(
+    compareVersions("4.13.0-9007199254740993", "4.13.0-9007199254740992"),
+    1,
+  );
+});
+
 test("computeDrift flags a newer latest, a new major and new doc pages", () => {
   const minor = computeDrift(base({ distTags: { latest: "4.13.0" } }));
   assert.equal(minor.versions.next.status, "absent");
